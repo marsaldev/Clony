@@ -1,0 +1,322 @@
+import Foundation
+
+public enum SyncError: LocalizedError, Equatable {
+    case rootMissing(String)
+    case sameOrNestedRoots
+    case scanFailed(String, String)
+    case massDeletion(Int)
+    case cancelled
+
+    public var errorDescription: String? {
+        switch self {
+        case .rootMissing(let p): return "Cartella non disponibile: \(p)"
+        case .sameOrNestedRoots: return "Le due cartelle coincidono o una è contenuta nell'altra"
+        case .scanFailed(let p, let msg): return "Lettura fallita di \(p): \(msg)"
+        case .massDeletion(let n): return "La sincronizzazione cancellerebbe \(n) elementi"
+        case .cancelled: return "Sincronizzazione interrotta"
+        }
+    }
+}
+
+public struct SyncOptions: Sendable {
+    /// Esegue anche se la sincronizzazione cancellerebbe gran parte dei file.
+    public var allowMassDeletion = false
+    /// Calcola le operazioni senza eseguirle.
+    public var dryRun = false
+    public init(allowMassDeletion: Bool = false, dryRun: Bool = false) {
+        self.allowMassDeletion = allowMassDeletion
+        self.dryRun = dryRun
+    }
+}
+
+public struct SyncReport: Sendable {
+    public var copiedToA = 0, copiedToB = 0
+    public var deletedFromA = 0, deletedFromB = 0
+    public var conflicts = 0
+    /// Elementi presenti nelle cartelle al termine della sincronizzazione.
+    public var trackedItems = 0
+    public var log: [String] = []
+    public var errors: [String] = []
+
+    public var totalChanges: Int { copiedToA + copiedToB + deletedFromA + deletedFromB + conflicts }
+
+    public var summary: String {
+        if totalChanges == 0 { return errors.isEmpty ? "Già sincronizzate" : "\(errors.count) errori" }
+        var parts: [String] = []
+        if copiedToB > 0 { parts.append("\(copiedToB) → B") }
+        if copiedToA > 0 { parts.append("\(copiedToA) → A") }
+        let deleted = deletedFromA + deletedFromB
+        if deleted > 0 { parts.append("\(deleted) cestinati") }
+        if conflicts > 0 { parts.append("\(conflicts) conflitti") }
+        if !errors.isEmpty { parts.append("\(errors.count) errori") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Stato di ogni percorso al termine dell'ultima sincronizzazione riuscita, per ciascun lato.
+/// Serve a distinguere "creato su A" da "cancellato su B".
+struct SnapshotEntry: Codable {
+    var a: FileMeta?
+    var b: FileMeta?
+}
+
+typealias Snapshot = [String: SnapshotEntry]
+
+/// Sincronizzazione bidirezionale tra due cartelle.
+///
+/// Regole:
+/// - nuovo o modificato su un solo lato → copiato sull'altro;
+/// - cancellato su un lato e invariato sull'altro → spostato nel Cestino anche sull'altro;
+/// - cancellato su un lato ma modificato sull'altro → vince la modifica (viene ricopiato);
+/// - modificato su entrambi → vince il più recente, l'altra versione resta come "copia in conflitto".
+public final class SyncEngine: @unchecked Sendable {
+    public let rootA: URL
+    public let rootB: URL
+    let snapshotURL: URL
+    private let fm = FileManager.default
+
+    public init(rootA: URL, rootB: URL, snapshotURL: URL) {
+        self.rootA = rootA
+        self.rootB = rootB
+        self.snapshotURL = snapshotURL
+    }
+
+    enum Action {
+        case copy(from: Side)
+        case delete(on: Side)
+        case conflict(winner: Side)
+    }
+
+    public static func validateRoots(_ a: URL, _ b: URL) throws {
+        for root in [a, b] {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir), isDir.boolValue else {
+                throw SyncError.rootMissing(root.path)
+            }
+        }
+        let pa = a.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        let pb = b.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        if pa.hasPrefix(pb) || pb.hasPrefix(pa) { throw SyncError.sameOrNestedRoots }
+    }
+
+    public func run(options: SyncOptions = SyncOptions(), cancellation: CancellationFlag? = nil) throws -> SyncReport {
+        try Self.validateRoots(rootA, rootB)
+        let snapshot = loadSnapshot()
+        let scans: [Side: [String: FileMeta]] = [
+            .a: try Scanner.scan(rootA, cancellation: cancellation),
+            .b: try Scanner.scan(rootB, cancellation: cancellation),
+        ]
+        var report = SyncReport()
+
+        let plan = makePlan(scans: scans, snapshot: snapshot, report: &report)
+
+        let deletions = plan.filter { if case .delete = $0.1 { return true } else { return false } }.count
+        let synced = snapshot.values.filter { $0.a != nil && $0.b != nil }.count
+        if !options.allowMassDeletion && deletions >= 10 && deletions * 2 > synced {
+            throw SyncError.massDeletion(deletions)
+        }
+
+        let finalPlan = collapseDirectoryDeletions(plan, scans: scans)
+
+        if options.dryRun {
+            for (path, action) in finalPlan { report.log.append(describe(action, path, scans: scans)) }
+            return report
+        }
+
+        var failed = Set<String>()
+        for (path, action) in finalPlan {
+            if cancellation?.isCancelled == true { throw SyncError.cancelled }
+            do {
+                switch action {
+                case .copy(let from):
+                    if scans[from]![path]!.isDirectory {
+                        try fm.createDirectory(at: url(from.other, path), withIntermediateDirectories: true)
+                    } else {
+                        try atomicCopy(url(from, path), to: url(from.other, path))
+                    }
+                    if from == .a { report.copiedToB += 1 } else { report.copiedToA += 1 }
+                case .delete(let side):
+                    try fm.trashItem(at: url(side, path), resultingItemURL: nil)
+                    if side == .a { report.deletedFromA += 1 } else { report.deletedFromB += 1 }
+                case .conflict(let winner):
+                    try resolveConflict(path, winner: winner)
+                    report.conflicts += 1
+                }
+                report.log.append(describe(action, path, scans: scans))
+            } catch {
+                failed.insert(path)
+                report.errors.append("\(path): \(error.localizedDescription)")
+            }
+        }
+
+        let newSnapshot = try rebuildSnapshot(old: snapshot, failed: failed, cancellation: cancellation)
+        try saveSnapshot(newSnapshot)
+        report.trackedItems = newSnapshot.count
+        return report
+    }
+
+    // MARK: - Piano
+
+    private func makePlan(scans: [Side: [String: FileMeta]], snapshot: Snapshot, report: inout SyncReport) -> [(String, Action)] {
+        let scanA = scans[.a]!, scanB = scans[.b]!
+        // L'ordinamento garantisce che una cartella preceda il proprio contenuto.
+        let allPaths = Set(scanA.keys).union(scanB.keys).union(snapshot.keys).sorted()
+        var plan: [(String, Action)] = []
+
+        for path in allPaths {
+            let a = scanA[path], b = scanB[path], s = snapshot[path]
+            let wasSynced = s?.a != nil && s?.b != nil
+
+            switch (a, b) {
+            case (nil, nil):
+                continue
+            case (let a?, nil):
+                plan.append((path, wasSynced && a.sameAsBefore(s?.a) ? .delete(on: .a) : .copy(from: .a)))
+            case (nil, let b?):
+                plan.append((path, wasSynced && b.sameAsBefore(s?.b) ? .delete(on: .b) : .copy(from: .b)))
+            case (let a?, let b?):
+                if a.isDirectory && b.isDirectory { continue }
+                if a.isDirectory != b.isDirectory {
+                    report.errors.append("\(path): è una cartella da un lato e un file dall'altro, ignorato")
+                    continue
+                }
+                let changedA = !a.sameAsBefore(s?.a), changedB = !b.sameAsBefore(s?.b)
+                if !changedA && !changedB { continue }
+                if changedA && !changedB {
+                    plan.append((path, .copy(from: .a)))
+                } else if changedB && !changedA {
+                    plan.append((path, .copy(from: .b)))
+                } else if a.looksIdentical(to: b)
+                            || (a.size == b.size && Scanner.filesEqual(url(.a, path), url(.b, path))) {
+                    continue
+                } else {
+                    plan.append((path, .conflict(winner: a.mtime >= b.mtime ? .a : .b)))
+                }
+            }
+        }
+        return plan
+    }
+
+    /// Una cartella da cancellare va nel Cestino in un colpo solo, ma solo se anche tutto il suo
+    /// contenuto è da cancellare. Se dentro c'è qualcosa di modificato, la cartella resta
+    /// (e il contenuto modificato viene ricopiato sull'altro lato).
+    private func collapseDirectoryDeletions(_ plan: [(String, Action)], scans: [Side: [String: FileMeta]]) -> [(String, Action)] {
+        var toDelete: [Side: Set<String>] = [.a: [], .b: []]
+        for (path, action) in plan { if case .delete(let side) = action { toDelete[side]!.insert(path) } }
+
+        var covered = Set<String>()
+        var result: [(String, Action)] = []
+        for (path, action) in plan {
+            if covered.contains(path) { continue }
+            if case .delete(let side) = action, scans[side]![path]!.isDirectory {
+                let prefix = path + "/"
+                let descendants = scans[side]!.keys.filter { $0.hasPrefix(prefix) }
+                if descendants.allSatisfy({ toDelete[side]!.contains($0) }) {
+                    covered.formUnion(descendants)
+                    result.append((path, action))
+                }
+                continue
+            }
+            result.append((path, action))
+        }
+        return result
+    }
+
+    private func describe(_ action: Action, _ path: String, scans: [Side: [String: FileMeta]]) -> String {
+        switch action {
+        case .copy(let from): return from == .a ? "A → B  \(path)" : "B → A  \(path)"
+        case .delete(let side): return "Cestino (\(side == .a ? "A" : "B"))  \(path)"
+        case .conflict(let winner): return "Conflitto (vince \(winner == .a ? "A" : "B"))  \(path)"
+        }
+    }
+
+    // MARK: - Operazioni sui file
+
+    private func url(_ side: Side, _ path: String) -> URL {
+        (side == .a ? rootA : rootB).appendingPathComponent(path)
+    }
+
+    /// Copia su file temporaneo e rinomina: chi osserva la destinazione non vede mai un file a metà.
+    private func atomicCopy(_ source: URL, to dest: URL) throws {
+        let parent = dest.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        let tmp = parent.appendingPathComponent(Scanner.tempPrefix + UUID().uuidString)
+        try fm.copyItem(at: source, to: tmp)
+        if rename(tmp.path, dest.path) != 0 {
+            let code = errno
+            try? fm.removeItem(at: tmp)
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+        }
+    }
+
+    /// Entrambi i lati finiscono con la versione vincente al percorso originale
+    /// e con la versione perdente come "copia in conflitto".
+    private func resolveConflict(_ path: String, winner: Side) throws {
+        let loser = winner.other
+        let conflictPath = conflictCopyPath(for: path)
+        try fm.moveItem(at: url(loser, path), to: url(loser, conflictPath))
+        try atomicCopy(url(loser, conflictPath), to: url(winner, conflictPath))
+        try atomicCopy(url(winner, path), to: url(loser, path))
+    }
+
+    private func conflictCopyPath(for path: String) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let stamp = formatter.string(from: Date())
+        let ns = path as NSString
+        let dir = ns.deletingLastPathComponent
+        let ext = ns.pathExtension
+        let stem = (ns.lastPathComponent as NSString).deletingPathExtension
+        var n = 1
+        while true {
+            let suffix = n == 1 ? "" : " \(n)"
+            var name = "\(stem) (copia in conflitto \(stamp)\(suffix))"
+            if !ext.isEmpty { name += ".\(ext)" }
+            let candidate = dir.isEmpty ? name : "\(dir)/\(name)"
+            if !fm.fileExists(atPath: url(.a, candidate).path) && !fm.fileExists(atPath: url(.b, candidate).path) {
+                return candidate
+            }
+            n += 1
+        }
+    }
+
+    // MARK: - Snapshot
+
+    /// Lo snapshot viene ricostruito da una nuova scansione invece che dedotto dal piano:
+    /// se qualcosa è cambiato durante la sincronizzazione, il giro successivo se ne accorge.
+    private func rebuildSnapshot(old: Snapshot, failed: Set<String>, cancellation: CancellationFlag?) throws -> Snapshot {
+        let scanA = try Scanner.scan(rootA, cancellation: cancellation)
+        let scanB = try Scanner.scan(rootB, cancellation: cancellation)
+        var snapshot = Snapshot()
+        for path in Set(scanA.keys).union(scanB.keys) {
+            if failed.contains(path) {
+                if let entry = old[path] { snapshot[path] = entry }
+                continue
+            }
+            switch (scanA[path], scanB[path]) {
+            case let (a?, b?):
+                // Se i due lati differiscono non registriamo nulla: al prossimo giro verranno confrontati da zero.
+                if a.looksIdentical(to: b) { snapshot[path] = SnapshotEntry(a: a, b: b) }
+            case let (a, b):
+                snapshot[path] = SnapshotEntry(a: a, b: b)
+            }
+        }
+        return snapshot
+    }
+
+    private func loadSnapshot() -> Snapshot {
+        guard let data = try? Data(contentsOf: snapshotURL) else { return [:] }
+        // Snapshot illeggibile = prima sincronizzazione: si uniscono i contenuti senza cancellare nulla.
+        return (try? JSONDecoder().decode(Snapshot.self, from: data)) ?? [:]
+    }
+
+    /// Dimentica lo stato precedente: la prossima sincronizzazione unirà i contenuti senza cancellare nulla.
+    public static func resetSnapshot(at url: URL) {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func saveSnapshot(_ snapshot: Snapshot) throws {
+        try fm.createDirectory(at: snapshotURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(snapshot).write(to: snapshotURL, options: .atomic)
+    }
+}

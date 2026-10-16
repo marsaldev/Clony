@@ -1,0 +1,41 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Form {
+            Section("Generali") {
+                Toggle("Avvia Clony al login", isOn: Binding(
+                    get: { model.launchAtLogin },
+                    set: { model.setLaunchAtLogin($0) }))
+                Picker("Controllo periodico", selection: $model.periodicMinutes) {
+                    Text("Ogni minuto").tag(1)
+                    Text("Ogni 5 minuti").tag(5)
+                    Text("Ogni 15 minuti").tag(15)
+                    Text("Ogni 30 minuti").tag(30)
+                    Text("Ogni ora").tag(60)
+                }
+                Text("Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Dischi esterni e NAS") {
+                Text("Clony riconosce dischi e share anche se vengono montati con un nome diverso (ad esempio «Backup 1»). Per sicurezza ogni cartella sincronizzata contiene un piccolo file nascosto .clony: se manca, la cartella non viene toccata finché non confermi che è quella giusta.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Dati") {
+                LabeledContent("Configurazione e cronologia") {
+                    Button("Mostra nel Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([Storage.supportDirectory])
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Impostazioni")
+    }
+}
