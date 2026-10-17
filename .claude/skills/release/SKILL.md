@@ -1,6 +1,6 @@
 ---
 name: release
-description: Pubblica una nuova release di Clony su GitHub (marsaldev/Clony) - aggiorna VERSION, compila l'app, crea lo zip, il tag e la release con le note. Usare quando l'utente chiede di pubblicare, rilasciare o fare una release/versione nuova di Clony.
+description: Pubblica una nuova release di Clony su GitHub (marsaldev/Clony) - aggiorna VERSION, compila e notarizza l'app, crea lo zip, il tag e la release con le note. Usare quando l'utente chiede di pubblicare, rilasciare o fare una release/versione nuova di Clony.
 argument-hint: "[patch|minor|major|X.Y.Z]"
 ---
 
@@ -17,7 +17,10 @@ git status --porcelain          # deve essere vuoto
 git branch --show-current       # deve essere main
 git fetch origin && git status -sb   # main non deve essere indietro rispetto a origin/main
 gh auth status
+security find-identity -v -p codesigning   # deve esserci "Developer ID Application: Marco Salvatore (4RN8CWQJLU)"
 ```
+
+La notarizzazione usa il profilo `clony` del portachiavi (chiave API di App Store Connect salvata con `xcrun notarytool store-credentials`). Se manca il certificato o il profilo, fermati e chiedi all'utente: non pubblicare una build non notarizzata senza il suo consenso esplicito.
 
 Se l'albero di lavoro non è pulito o il branch è indietro, fermati e chiedi all'utente come procedere. Non fare commit di modifiche altrui senza chiedere.
 
@@ -25,6 +28,7 @@ Se l'albero di lavoro non è pulito o il branch è indietro, fermati e chiedi al
 
 - Versione attuale: `cat VERSION`. Ultimo tag: `git describe --tags --abbrev=0` (può non esistere alla prima release).
 - Applica l'argomento: `patch` 0.2.0 → 0.2.1, `minor` → 0.3.0, `major` → 1.0.0; una versione esplicita si usa così com'è.
+- Se `VERSION` non ha ancora un tag `v<VERSION>` (non è mai stata pubblicata), proponi di pubblicarla così com'è invece di incrementarla; in quel caso salta il commit di versione al passo 5.
 - Il tag è `v<versione>`. Se esiste già (`git rev-parse -q --verify refs/tags/v<versione>`), fermati.
 
 ## 3. Scrivere le note di rilascio
@@ -41,9 +45,7 @@ Scrivi in un file temporaneo (nella scratchpad) note sintetiche in italiano, rag
 ## Installazione
 
 1. Scarica `Clony-<versione>.zip` e scompattalo.
-2. Sposta `Clony.app` in `/Applicazioni`.
-3. L'app non è notarizzata: al primo avvio macOS la blocca. Apri **Impostazioni di Sistema › Privacy e sicurezza** e scegli **Apri comunque**, oppure da Terminale:
-   `xattr -dr com.apple.quarantine /Applications/Clony.app`
+2. Sposta `Clony.app` in `/Applicazioni` e aprila.
 
 Richiede macOS 15 o successivo.
 ```
@@ -64,13 +66,15 @@ Se l'icona (`Resources/AppIcon.icon`) è cambiata dall'ultimo tag, rigenera prim
 L'istanza reale dell'utente può girare da `build/Clony.app`: la build sostituisce il bundle mentre l'app resta in esecuzione, quindi va bene, ma non chiuderla senza chiedere.
 
 ```sh
-./scripts/build-app.sh
+./scripts/build-app.sh          # firma Developer ID con hardened runtime
 /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Clony.app/Contents/Info.plist   # deve dare <versione>
-codesign --verify --deep build/Clony.app
-ditto -c -k --sequesterRsrc --keepParent build/Clony.app build/Clony-<versione>.zip
+codesign --verify --deep --strict build/Clony.app
+./scripts/notarize.sh           # invia ad Apple, attende, pinza il ticket e crea build/Clony-<versione>.zip
 ```
 
-Se la build fallisce, annulla il commit di versione (`git reset --hard HEAD~1`, solo se è il commit appena creato) e riferisci l'errore.
+`notarize.sh` di solito impiega pochi minuti ma può superare i 10: lancialo in background e attendi la notifica. Se Apple rifiuta l'invio, leggi il motivo con `xcrun notarytool log <submission-id> --keychain-profile clony` e riferiscilo; non pubblicare.
+
+Se la build o la notarizzazione falliscono, annulla il commit di versione (`git reset --hard HEAD~1`, solo se è il commit appena creato) e riferisci l'errore.
 
 ## 6. Tag e pubblicazione
 

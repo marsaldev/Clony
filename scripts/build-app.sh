@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Compila Clony in release e crea build/Clony.app (firmata ad-hoc).
+# Compila Clony in release e crea build/Clony.app.
+# Firma con il certificato Developer ID se c'è (o con CODESIGN_IDENTITY), altrimenti ad-hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,5 +47,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$APP"
+IDENTITY=${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
+    # Hardened runtime e timestamp sicuro sono obbligatori per la notarizzazione.
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+else
+    codesign --force --sign - "$APP"
+fi
 echo "Creata $APP"

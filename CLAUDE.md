@@ -11,7 +11,7 @@ Clony is a macOS (15+) app that keeps pairs of folders synchronized in both dire
 The SwiftPM package uses tools 6.0 in **Swift 5 language mode** (`swiftLanguageModes: [.v5]`), so strict concurrency is off.
 
 ```sh
-./scripts/build-app.sh          # release build → build/Clony.app (Info.plist with LSUIElement, ad-hoc signed)
+./scripts/build-app.sh          # release build → build/Clony.app (Info.plist with LSUIElement; signed with the Developer ID certificate + hardened runtime if present, else ad-hoc)
 open build/Clony.app
 ```
 
@@ -22,6 +22,8 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
 ```
 
 The version lives in `VERSION`; `CFBundleVersion` is the git commit count. The app icon source is `Resources/AppIcon.icon` (Icon Composer bundle with SVG layers). `./scripts/build-icon.sh` compiles it with Xcode's `actool` into `Resources/Assets.car` + `Resources/AppIcon.icns`, which are committed so `build-app.sh` works with only the Command Line Tools.
+
+`./scripts/notarize.sh` notarizes `build/Clony.app` with the keychain profile `clony` (an App Store Connect API key stored via `xcrun notarytool store-credentials`), staples it and writes `build/Clony-<version>.zip`. It can take more than 10 minutes, so run it in the background.
 
 Releases are published to GitHub (`marsaldev/Clony`) with the project skill `/release [patch|minor|major|X.Y.Z]` (`.claude/skills/release/SKILL.md`).
 
