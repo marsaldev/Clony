@@ -111,7 +111,7 @@ struct PairDetailView: View {
         Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
             GridRow {
                 Text("Ultima sincronizzazione").foregroundStyle(.secondary)
-                Text(pair.lastSync.map { Presentation.relative($0) } ?? "Mai")
+                Text(pair.lastSync.map { Presentation.relative($0) } ?? String(localized: "Mai"))
             }
             GridRow {
                 Text("Esito").foregroundStyle(.secondary)

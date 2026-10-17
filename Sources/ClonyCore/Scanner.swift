@@ -55,7 +55,7 @@ public enum Scanner {
                 if firstError == nil { firstError = SyncError.scanFailed(url.path, error.localizedDescription) }
                 return false
             })
-        else { throw SyncError.scanFailed(base.path, "impossibile leggere la cartella") }
+        else { throw SyncError.scanFailed(base.path, String(localized: "impossibile leggere la cartella")) }
 
         var result: [String: FileMeta] = [:]
         for case let url as URL in en {
@@ -68,7 +68,7 @@ public enum Scanner {
                 continue
             }
             let path = url.standardizedFileURL.path
-            guard path.hasPrefix(prefix) else { throw SyncError.scanFailed(path, "percorso inatteso") }
+            guard path.hasPrefix(prefix) else { throw SyncError.scanFailed(path, String(localized: "percorso inatteso")) }
             result[String(path.dropFirst(prefix.count))] = FileMeta(
                 isDirectory: isDir,
                 size: isDir ? 0 : Int64(values.fileSize ?? 0),

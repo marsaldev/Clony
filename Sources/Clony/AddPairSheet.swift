@@ -27,8 +27,8 @@ struct AddPairSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Form {
                 Section {
-                    FolderPickerRow(title: "Cartella A", url: $folderA)
-                    FolderPickerRow(title: "Cartella B", url: $folderB)
+                    FolderPickerRow(side: .a, url: $folderA)
+                    FolderPickerRow(side: .b, url: $folderB)
                 } header: {
                     Text("Nuova coppia di cartelle")
                 } footer: {
@@ -85,11 +85,12 @@ struct AddPairSheet: View {
 
 private struct FolderPickerRow: View {
     @EnvironmentObject private var model: AppModel
-    let title: String
+    let side: Side
     @Binding var url: URL?
 
     var body: some View {
-        LabeledContent(title) {
+        let letter = Presentation.sideLetter(side)
+        LabeledContent("Cartella \(letter)") {
             HStack(spacing: 8) {
                 if let url {
                     let location = FolderLocation(path: url.path, volume: FolderLocation.volumeInfo(for: url), usesMarker: false)
@@ -103,7 +104,7 @@ private struct FolderPickerRow: View {
                     .help(url.path)
                 }
                 Button(url == nil ? "Scegli…" : "Cambia…") {
-                    if let chosen = model.chooseFolder(message: "Scegli la \(title.lowercased())") { url = chosen }
+                    if let chosen = model.chooseFolder(message: String(localized: "Scegli la cartella \(letter)")) { url = chosen }
                 }
             }
         }

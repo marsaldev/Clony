@@ -12,7 +12,13 @@ if [[ -z "${SDKROOT:-}" && "$(xcode-select -p)" == /Library/Developer/CommandLin
     export SDKROOT=$CLT_SDK
 fi
 
-swift build -c release --product Clony
+# Il compilatore elenca anche i testi da tradurre: check-strings.swift verifica che ci siano
+# in tutte le lingue di Resources/Localization.
+STRINGS=$PWD/.build/localized-strings
+mkdir -p $STRINGS
+swift build -c release --product Clony \
+    -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc $STRINGS
+swift scripts/check-strings.swift $STRINGS Resources/Localization
 
 # Versione da VERSION; numero di build = numero di commit (2 se non è un repository git).
 VERSION=$(<VERSION)
@@ -24,6 +30,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Clony "$APP/Contents/MacOS/Clony"
 # Icona compilata da Resources/AppIcon.icon con scripts/build-icon.sh.
 cp Resources/Assets.car Resources/AppIcon.icns "$APP/Contents/Resources/"
+# Traduzioni: una cartella <lingua>.lproj per lingua.
+cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
+LOCALIZATIONS=$(for d in Resources/Localization/*.lproj; do print -n "<string>${${d:t}%.lproj}</string>"; done)
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,7 +48,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>$BUILD</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
-    <key>CFBundleDevelopmentRegion</key><string>it</string>
+    <!-- L'inglese è la lingua di ripiego quando quella di sistema non è tra le traduzioni. -->
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array>$LOCALIZATIONS</array>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

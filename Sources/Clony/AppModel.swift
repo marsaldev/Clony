@@ -17,6 +17,13 @@ final class AppModel: ObservableObject {
             startTimer()
         }
     }
+    /// Codice della lingua scelta in Impostazioni, "" per quella di sistema.
+    @Published var language = AppLanguage.override {
+        didSet { AppLanguage.override = language }
+    }
+    /// La lingua cambia solo al riavvio: finché la scelta è diversa da quella con cui
+    /// Clony è partita, le Impostazioni propongono di riavviare.
+    let launchLanguage = AppLanguage.override
 
     /// Attesa dopo l'ultima modifica prima di sincronizzare, per non partire mentre un file è ancora in scrittura.
     private let debounceDelay: TimeInterval = 2
@@ -57,7 +64,7 @@ final class AppModel: ObservableObject {
 
     enum PairError: LocalizedError {
         case duplicate
-        var errorDescription: String? { "Queste due cartelle sono già sincronizzate tra loro." }
+        var errorDescription: String? { String(localized: "Queste due cartelle sono già sincronizzate tra loro.") }
     }
 
     func validateNewPair(_ a: URL, _ b: URL) throws {
@@ -74,7 +81,7 @@ final class AppModel: ObservableObject {
         states[pair.id] = PairState()
         savePairs()
         selection = .pair(pair.id)
-        log(pair, "Coppia aggiunta: il contenuto delle due cartelle verrà unito")
+        log(pair, String(localized: "Coppia aggiunta: il contenuto delle due cartelle verrà unito"))
         sync(pair.id)
     }
 
@@ -121,7 +128,8 @@ final class AppModel: ObservableObject {
     func relocate(_ id: UUID, side: Side) {
         guard let pair = pair(id) else { return }
         let sideName = side == .a ? "A" : "B"
-        guard let url = chooseFolder(message: "Dove si trova ora la cartella \(sideName) («\(pair.location(side).folderName)»)?")
+        let folderName = pair.location(side).folderName
+        guard let url = chooseFolder(message: String(localized: "Dove si trova ora la cartella \(sideName) («\(folderName)»)?"))
         else { return }
         let other = state(id).sides[side.other]?.url ?? URL(fileURLWithPath: pair.location(side.other).path)
         do {
@@ -129,28 +137,32 @@ final class AppModel: ObservableObject {
         } catch SyncError.rootMissing {
             // L'altra cartella può essere temporaneamente non disponibile: va bene lo stesso.
         } catch {
-            showAlert("Cartella non valida", error.localizedDescription)
+            showAlert(String(localized: "Cartella non valida"), error.localizedDescription)
             return
         }
-        guard confirmMerge("Usare «\(url.lastPathComponent)» come cartella \(sideName)?") else { return }
+        let chosenName = url.lastPathComponent
+        guard confirmMerge(String(localized: "Usare «\(chosenName)» come cartella \(sideName)?")) else { return }
         guard let i = pairs.firstIndex(where: { $0.id == id }) else { return }
         if side == .a { pairs[i].a = .capture(url) } else { pairs[i].b = .capture(url) }
         savePairs()
         SyncEngine.resetSnapshot(at: Storage.snapshotURL(for: id))
-        log(pairs[i], "Cartella \(sideName) spostata in \(url.path)")
+        let newPath = url.path
+        log(pairs[i], String(localized: "Cartella \(sideName) spostata in \(newPath)"))
         sync(id)
     }
 
     /// La cartella c'è ma manca il marcatore: l'utente conferma che è quella giusta.
     func trustFolder(_ id: UUID, side: Side) {
         guard let pair = pair(id), case .notRecognized(let url) = state(id).sides[side] else { return }
-        guard confirmMerge("Usare la cartella «\(url.lastPathComponent)» così com'è?") else { return }
+        let folderName = url.lastPathComponent
+        guard confirmMerge(String(localized: "Usare la cartella «\(folderName)» così com'è?")) else { return }
         guard FolderLocation.writeMarker(in: url) else {
-            showAlert("Impossibile scrivere nella cartella", url.path)
+            showAlert(String(localized: "Impossibile scrivere nella cartella"), url.path)
             return
         }
         SyncEngine.resetSnapshot(at: Storage.snapshotURL(for: id))
-        log(pair, "Cartella \(side == .a ? "A" : "B") confermata")
+        let sideName = Presentation.sideLetter(side)
+        log(pair, String(localized: "Cartella \(sideName) confermata"))
         sync(id)
     }
 
@@ -236,7 +248,7 @@ final class AppModel: ObservableObject {
         if !state.bothAvailable {
             state.phase = .waiting
             if case .success(let report) = result, report.totalChanges > 0 {
-                log(pairs[index], "Sincronizzazione interrotta dopo \(report.totalChanges) operazioni",
+                log(pairs[index], String(localized: "Sincronizzazione interrotta dopo \(report.totalChanges) operazioni"),
                     kind: .warning, details: report.log)
             }
         } else if let result {
@@ -251,16 +263,16 @@ final class AppModel: ObservableObject {
                     log(pairs[index], report.summary, details: report.log)
                 }
                 if !report.errors.isEmpty {
-                    log(pairs[index], "\(report.errors.count) operazioni non riuscite", kind: .error, details: report.errors)
+                    log(pairs[index], String(localized: "\(report.errors.count) operazioni non riuscite"), kind: .error, details: report.errors)
                 }
             case .failure(SyncError.massDeletion(let count)):
                 if state.phase != .needsConfirmation(count) {
-                    log(pairs[index], "In attesa di conferma: \(count) elementi da spostare nel Cestino", kind: .warning)
+                    log(pairs[index], String(localized: "In attesa di conferma: \(count) elementi da spostare nel Cestino"), kind: .warning)
                 }
                 state.phase = .needsConfirmation(count)
             case .failure(SyncError.cancelled):
                 state.phase = .idle
-                log(pairs[index], "Sincronizzazione interrotta", kind: .warning)
+                log(pairs[index], String(localized: "Sincronizzazione interrotta"), kind: .warning)
             case .failure(let error):
                 state.phase = .error(error.localizedDescription)
                 log(pairs[index], error.localizedDescription, kind: .error)
@@ -282,16 +294,20 @@ final class AppModel: ObservableObject {
             switch now {
             case .available:
                 // Al primo controllo dopo l'avvio non c'è nulla da segnalare.
-                if old[side] != nil { log(pair, "\(label): di nuovo disponibile") }
+                if old[side] != nil { log(pair, String(localized: "\(label): di nuovo disponibile")) }
             case .volumeNotMounted:
                 if old[side] != nil {
-                    let what = location.volume?.isNetwork == true ? "non raggiungibile" : "scollegato"
-                    log(pair, "\(label): \(what), sincronizzazione sospesa", kind: .warning)
+                    let message = location.volume?.isNetwork == true
+                        ? String(localized: "\(label): non raggiungibile, sincronizzazione sospesa")
+                        : String(localized: "\(label): scollegato, sincronizzazione sospesa")
+                    log(pair, message, kind: .warning)
                 }
             case .folderMissing(let url):
-                log(pair, "Cartella \(side == .a ? "A" : "B") non trovata in \(url.path)", kind: .error)
+                let sideName = Presentation.sideLetter(side), path = url.path
+                log(pair, String(localized: "Cartella \(sideName) non trovata in \(path)"), kind: .error)
             case .notRecognized(let url):
-                log(pair, "La cartella in \(url.path) non è quella sincronizzata finora", kind: .error)
+                let path = url.path
+                log(pair, String(localized: "La cartella in \(path) non è quella sincronizzata finora"), kind: .error)
             }
         }
     }
@@ -375,7 +391,7 @@ final class AppModel: ObservableObject {
 
     private func log(_ pair: SyncPair, _ message: String, kind: ActivityEntry.Kind = .info, details: [String] = []) {
         var lines = Array(details.prefix(maxDetailLines))
-        if details.count > maxDetailLines { lines.append("… e altre \(details.count - maxDetailLines)") }
+        if details.count > maxDetailLines { lines.append(String(localized: "… e altre \(details.count - maxDetailLines)")) }
         activity.insert(ActivityEntry(pairID: pair.id, pairName: pair.name, message: message, kind: kind, details: lines), at: 0)
         if activity.count > maxActivityEntries { activity.removeLast(activity.count - maxActivityEntries) }
         saveActivity()
@@ -395,7 +411,7 @@ final class AppModel: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            showAlert("Impossibile modificare l'avvio al login", error.localizedDescription)
+            showAlert(String(localized: "Impossibile modificare l'avvio al login"), error.localizedDescription)
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -405,7 +421,7 @@ final class AppModel: ObservableObject {
     func chooseFolder(message: String) -> URL? {
         let panel = NSOpenPanel()
         panel.message = message
-        panel.prompt = "Scegli"
+        panel.prompt = String(localized: "Scegli")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
@@ -416,9 +432,9 @@ final class AppModel: ObservableObject {
     private func confirmMerge(_ title: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Alla prossima sincronizzazione il contenuto delle due cartelle verrà unito senza cancellare nulla. Le eliminazioni fatte mentre la cartella non era disponibile non verranno applicate."
-        alert.addButton(withTitle: "Continua")
-        alert.addButton(withTitle: "Annulla")
+        alert.informativeText = String(localized: "Alla prossima sincronizzazione il contenuto delle due cartelle verrà unito senza cancellare nulla. Le eliminazioni fatte mentre la cartella non era disponibile non verranno applicate.")
+        alert.addButton(withTitle: String(localized: "Continua"))
+        alert.addButton(withTitle: String(localized: "Annulla"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 

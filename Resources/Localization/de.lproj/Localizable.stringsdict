@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld cestinati</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld in den Papierkorb</string>
+			<key>other</key>
+			<string>%lld in den Papierkorb</string>
+		</dict>
+	</dict>
+	<key>%lld conflitti</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Konflikt</string>
+			<key>other</key>
+			<string>%lld Konflikte</string>
+		</dict>
+	</dict>
+	<key>%lld errori</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Fehler</string>
+			<key>other</key>
+			<string>%lld Fehler</string>
+		</dict>
+	</dict>
+	<key>%lld operazioni non riuscite</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Vorgang fehlgeschlagen</string>
+			<key>other</key>
+			<string>%lld Vorgänge fehlgeschlagen</string>
+		</dict>
+	</dict>
+	<key>Da confermare: %lld elementi da spostare nel Cestino</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Zu bestätigen: %lld Objekt in den Papierkorb legen</string>
+			<key>other</key>
+			<string>Zu bestätigen: %lld Objekte in den Papierkorb legen</string>
+		</dict>
+	</dict>
+	<key>In attesa di conferma: %lld elementi da spostare nel Cestino</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Warte auf Bestätigung: %lld Objekt in den Papierkorb legen</string>
+			<key>other</key>
+			<string>Warte auf Bestätigung: %lld Objekte in den Papierkorb legen</string>
+		</dict>
+	</dict>
+	<key>La sincronizzazione cancellerebbe %lld elementi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Die Synchronisierung würde %lld Objekt löschen</string>
+			<key>other</key>
+			<string>Die Synchronisierung würde %lld Objekte löschen</string>
+		</dict>
+	</dict>
+	<key>Questa sincronizzazione sposterebbe nel Cestino %lld elementi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Diese Synchronisierung würde %lld Objekt in den Papierkorb legen.</string>
+			<key>other</key>
+			<string>Diese Synchronisierung würde %lld Objekte in den Papierkorb legen.</string>
+		</dict>
+	</dict>
+	<key>Sincronizzazione interrotta dopo %lld operazioni</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Synchronisierung nach %lld Vorgang abgebrochen</string>
+			<key>other</key>
+			<string>Synchronisierung nach %lld Vorgängen abgebrochen</string>
+		</dict>
+	</dict>
+	<key>… e altre %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>… und %lld weitere</string>
+			<key>other</key>
+			<string>… und %lld weitere</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

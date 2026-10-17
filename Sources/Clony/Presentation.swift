@@ -7,17 +7,17 @@ enum Presentation {
 
     /// Nome breve del luogo in cui si trova una cartella, es. «Disco "Extreme SSD"».
     static func placeName(_ location: FolderLocation, side: Side) -> String {
-        guard let volume = location.volume else { return "Cartella \(sideLetter(side))" }
-        return volume.isNetwork ? "NAS «\(volume.name)»" : "Disco «\(volume.name)»"
+        guard let volume = location.volume else { return String(localized: "Cartella \(sideLetter(side))") }
+        return volume.isNetwork ? String(localized: "NAS «\(volume.name)»") : String(localized: "Disco «\(volume.name)»")
     }
 
     static func volumeDescription(_ location: FolderLocation) -> String {
-        guard let volume = location.volume else { return "Su questo Mac" }
+        guard let volume = location.volume else { return String(localized: "Su questo Mac") }
         if volume.isNetwork {
-            let host = volume.remountURL?.host.map { " su \($0)" } ?? ""
-            return "Share di rete «\(volume.name)»\(host)"
+            if let host = volume.remountURL?.host { return String(localized: "Share di rete «\(volume.name)» su \(host)") }
+            return String(localized: "Share di rete «\(volume.name)»")
         }
-        return "Disco esterno «\(volume.name)»"
+        return String(localized: "Disco esterno «\(volume.name)»")
     }
 
     static func volumeSymbol(_ location: FolderLocation) -> String {
@@ -35,26 +35,26 @@ enum Presentation {
     static func badge(_ availability: FolderAvailability?, location: FolderLocation) -> Badge {
         switch availability {
         case nil:
-            return Badge(text: "Verifica…", symbol: "ellipsis.circle", color: .secondary, explanation: nil)
+            return Badge(text: String(localized: "Verifica…"), symbol: "ellipsis.circle", color: .secondary, explanation: nil)
         case .available:
-            return Badge(text: "Disponibile", symbol: "checkmark.circle.fill", color: .green, explanation: nil)
+            return Badge(text: String(localized: "Disponibile"), symbol: "checkmark.circle.fill", color: .green, explanation: nil)
         case .volumeNotMounted:
             if location.volume?.isNetwork == true {
                 return Badge(
-                    text: "Non raggiungibile", symbol: "network.slash", color: .secondary,
-                    explanation: "La share non è montata. La sincronizzazione riprende da sola appena torna disponibile.")
+                    text: String(localized: "Non raggiungibile"), symbol: "network.slash", color: .secondary,
+                    explanation: String(localized: "La share non è montata. La sincronizzazione riprende da sola appena torna disponibile."))
             }
             return Badge(
-                text: "Disco non collegato", symbol: "externaldrive.badge.xmark", color: .secondary,
-                explanation: "Collega il disco: la sincronizzazione riprende da sola e recupera le modifiche fatte nel frattempo.")
+                text: String(localized: "Disco non collegato"), symbol: "externaldrive.badge.xmark", color: .secondary,
+                explanation: String(localized: "Collega il disco: la sincronizzazione riprende da sola e recupera le modifiche fatte nel frattempo."))
         case .folderMissing:
             return Badge(
-                text: "Cartella non trovata", symbol: "folder.badge.questionmark", color: .orange,
-                explanation: "Il disco è collegato ma la cartella non c'è più: forse è stata spostata o rinominata.")
+                text: String(localized: "Cartella non trovata"), symbol: "folder.badge.questionmark", color: .orange,
+                explanation: String(localized: "Il disco è collegato ma la cartella non c'è più: forse è stata spostata o rinominata."))
         case .notRecognized:
             return Badge(
-                text: "Cartella non riconosciuta", symbol: "exclamationmark.triangle.fill", color: .orange,
-                explanation: "C'è una cartella con questo nome ma manca il file .clony: potrebbe essere stata ricreata o sostituita. Per sicurezza la sincronizzazione è sospesa.")
+                text: String(localized: "Cartella non riconosciuta"), symbol: "exclamationmark.triangle.fill", color: .orange,
+                explanation: String(localized: "C'è una cartella con questo nome ma manca il file .clony: potrebbe essere stata ricreata o sostituita. Per sicurezza la sincronizzazione è sospesa."))
         }
     }
 
@@ -64,41 +64,46 @@ enum Presentation {
             let location = pair.location(side)
             switch state.sides[side] {
             case .volumeNotMounted:
+                let place = placeName(location, side: side)
                 return location.volume?.isNetwork == true
-                    ? "\(placeName(location, side: side)) non raggiungibile"
-                    : "\(placeName(location, side: side)) non collegato"
-            case .folderMissing: return "cartella \(sideLetter(side)) non trovata"
-            case .notRecognized: return "cartella \(sideLetter(side)) non riconosciuta"
+                    ? String(localized: "\(place) non raggiungibile")
+                    : String(localized: "\(place) non collegato")
+            case .folderMissing: return String(localized: "cartella \(sideLetter(side)) non trovata")
+            case .notRecognized: return String(localized: "cartella \(sideLetter(side)) non riconosciuta")
             default: return nil
             }
         }
-        guard let first = reasons.first else { return "In attesa" }
-        let text = ([first.prefix(1).uppercased() + first.dropFirst()] + reasons.dropFirst()).joined(separator: " e ")
-        return text
+        guard let first = reasons.first else { return String(localized: "In attesa") }
+        // I lati sono solo due, quindi al massimo due motivi.
+        let text = reasons.count > 1 ? String(localized: "\(first) e \(reasons[1])") : first
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
     static func statusLine(_ pair: SyncPair, _ state: PairState) -> String {
         switch state.phase {
         case .syncing:
-            return state.sides.isEmpty ? "Verifica in corso…" : "Sincronizzazione in corso…"
+            return state.sides.isEmpty ? String(localized: "Verifica in corso…") : String(localized: "Sincronizzazione in corso…")
         case .waiting:
-            return (pair.enabled ? "" : "In pausa · ") + waitingReason(pair, state)
+            let reason = waitingReason(pair, state)
+            return pair.enabled ? reason : String(localized: "In pausa · \(reason)")
         case .needsConfirmation(let count):
-            return "Da confermare: \(count) elementi da spostare nel Cestino"
+            return String(localized: "Da confermare: \(count) elementi da spostare nel Cestino")
         case .error(let message):
             return message
         case .idle:
-            if !pair.enabled { return "In pausa" }
-            guard let date = pair.lastSync else { return "Mai sincronizzata" }
-            return "Aggiornata \(relative(date))"
+            if !pair.enabled { return String(localized: "In pausa") }
+            guard let date = pair.lastSync else { return String(localized: "Mai sincronizzata") }
+            let when = relative(date)
+            return String(localized: "Aggiornata \(when)")
         }
     }
 
     static func relative(_ date: Date) -> String {
         let time = date.formatted(date: .omitted, time: .shortened)
-        if Calendar.current.isDateInToday(date) { return "alle \(time)" }
-        if Calendar.current.isDateInYesterday(date) { return "ieri alle \(time)" }
-        return "il \(date.formatted(date: .abbreviated, time: .omitted)) alle \(time)"
+        if Calendar.current.isDateInToday(date) { return String(localized: "alle \(time)") }
+        if Calendar.current.isDateInYesterday(date) { return String(localized: "ieri alle \(time)") }
+        let day = date.formatted(date: .abbreviated, time: .omitted)
+        return String(localized: "il \(day) alle \(time)")
     }
 
     static func statusColor(_ pair: SyncPair, _ state: PairState) -> Color {

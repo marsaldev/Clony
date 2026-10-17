@@ -7,7 +7,7 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Clony").font(.headline)
+                Text(verbatim: "Clony").font(.headline)
                 Spacer()
                 Button {
                     model.syncAll()
@@ -90,7 +90,7 @@ private struct MenuBarPairRow: View {
 }
 
 private struct MenuActionLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
 
     var body: some View {

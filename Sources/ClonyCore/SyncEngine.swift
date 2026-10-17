@@ -9,11 +9,11 @@ public enum SyncError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .rootMissing(let p): return "Cartella non disponibile: \(p)"
-        case .sameOrNestedRoots: return "Le due cartelle coincidono o una è contenuta nell'altra"
-        case .scanFailed(let p, let msg): return "Lettura fallita di \(p): \(msg)"
-        case .massDeletion(let n): return "La sincronizzazione cancellerebbe \(n) elementi"
-        case .cancelled: return "Sincronizzazione interrotta"
+        case .rootMissing(let p): return String(localized: "Cartella non disponibile: \(p)")
+        case .sameOrNestedRoots: return String(localized: "Le due cartelle coincidono o una è contenuta nell'altra")
+        case .scanFailed(let p, let msg): return String(localized: "Lettura fallita di \(p): \(msg)")
+        case .massDeletion(let n): return String(localized: "La sincronizzazione cancellerebbe \(n) elementi")
+        case .cancelled: return String(localized: "Sincronizzazione interrotta")
         }
     }
 }
@@ -41,14 +41,14 @@ public struct SyncReport: Sendable {
     public var totalChanges: Int { copiedToA + copiedToB + deletedFromA + deletedFromB + conflicts }
 
     public var summary: String {
-        if totalChanges == 0 { return errors.isEmpty ? "Già sincronizzate" : "\(errors.count) errori" }
+        if totalChanges == 0 { return errors.isEmpty ? String(localized: "Già sincronizzate") : String(localized: "\(errors.count) errori") }
         var parts: [String] = []
         if copiedToB > 0 { parts.append("\(copiedToB) → B") }
         if copiedToA > 0 { parts.append("\(copiedToA) → A") }
         let deleted = deletedFromA + deletedFromB
-        if deleted > 0 { parts.append("\(deleted) cestinati") }
-        if conflicts > 0 { parts.append("\(conflicts) conflitti") }
-        if !errors.isEmpty { parts.append("\(errors.count) errori") }
+        if deleted > 0 { parts.append(String(localized: "\(deleted) cestinati")) }
+        if conflicts > 0 { parts.append(String(localized: "\(conflicts) conflitti")) }
+        if !errors.isEmpty { parts.append(String(localized: "\(errors.count) errori")) }
         return parts.joined(separator: ", ")
     }
 }
@@ -177,7 +177,7 @@ public final class SyncEngine: @unchecked Sendable {
             case (let a?, let b?):
                 if a.isDirectory && b.isDirectory { continue }
                 if a.isDirectory != b.isDirectory {
-                    report.errors.append("\(path): è una cartella da un lato e un file dall'altro, ignorato")
+                    report.errors.append(String(localized: "\(path): è una cartella da un lato e un file dall'altro, ignorato"))
                     continue
                 }
                 let changedA = !a.sameAsBefore(s?.a), changedB = !b.sameAsBefore(s?.b)
@@ -225,8 +225,12 @@ public final class SyncEngine: @unchecked Sendable {
     private func describe(_ action: Action, _ path: String, scans: [Side: [String: FileMeta]]) -> String {
         switch action {
         case .copy(let from): return from == .a ? "A → B  \(path)" : "B → A  \(path)"
-        case .delete(let side): return "Cestino (\(side == .a ? "A" : "B"))  \(path)"
-        case .conflict(let winner): return "Conflitto (vince \(winner == .a ? "A" : "B"))  \(path)"
+        case .delete(let side):
+            let letter = side == .a ? "A" : "B"
+            return String(localized: "Cestino (\(letter))") + "  \(path)"
+        case .conflict(let winner):
+            let letter = winner == .a ? "A" : "B"
+            return String(localized: "Conflitto (vince \(letter))") + "  \(path)"
         }
     }
 
@@ -267,10 +271,11 @@ public final class SyncEngine: @unchecked Sendable {
         let dir = ns.deletingLastPathComponent
         let ext = ns.pathExtension
         let stem = (ns.lastPathComponent as NSString).deletingPathExtension
+        let label = String(localized: "copia in conflitto")
         var n = 1
         while true {
             let suffix = n == 1 ? "" : " \(n)"
-            var name = "\(stem) (copia in conflitto \(stamp)\(suffix))"
+            var name = "\(stem) (\(label) \(stamp)\(suffix))"
             if !ext.isEmpty { name += ".\(ext)" }
             let candidate = dir.isEmpty ? name : "\(dir)/\(name)"
             if !fm.fileExists(atPath: url(.a, candidate).path) && !fm.fileExists(atPath: url(.b, candidate).path) {

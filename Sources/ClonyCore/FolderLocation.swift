@@ -81,7 +81,7 @@ public struct FolderLocation: Codable, Equatable, Sendable {
     public static func writeMarker(in folder: URL) -> Bool {
         let marker = folder.appendingPathComponent(markerName)
         if FileManager.default.fileExists(atPath: marker.path) { return true }
-        let text = "Questa cartella è sincronizzata da Clony. Non cancellare questo file.\n"
+        let text = String(localized: "Questa cartella è sincronizzata da Clony. Non cancellare questo file.") + "\n"
         return (try? Data(text.utf8).write(to: marker)) != nil
     }
 

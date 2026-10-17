@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Clony is a macOS (15+) app that keeps pairs of folders synchronized in both directions. Folders may live on the boot disk, external drives or network shares (NAS). The app has a menu bar extra plus a full window. UI strings, user-facing errors, code comments and the README are in **Italian**: keep new ones in Italian.
+Clony is a macOS (15+) app that keeps pairs of folders synchronized in both directions. Folders may live on the boot disk, external drives or network shares (NAS). The app has a menu bar extra plus a full window. Code comments and the README are in **Italian**: keep new ones in Italian. UI strings are written in Italian in the code and translated into English, French, Spanish and German (see Localization).
 
 ## Build and run
 
@@ -28,6 +28,20 @@ The version lives in `VERSION`; `CFBundleVersion` is the git commit count. The a
 Releases are published to GitHub (`marsaldev/Clony`) with the project skill `/release [patch|minor|major|X.Y.Z]` (`.claude/skills/release/SKILL.md`).
 
 The real user instance may be running from `build/Clony.app` and syncing real data. Before restarting it, check that it is idle (`ps -o %cpu`), and quit it with `osascript -e 'quit app id "dev.marcosalvatore.Clony"'`.
+
+## Localization
+
+The keys are the Italian strings used in the code: `Text("…")` and other SwiftUI literals, plus `String(localized:)` for everything that becomes a `String`. That includes `Presentation`, log messages, and errors and summaries in `ClonyCore`.
+- A `String` passed to `Text` is shown verbatim and is **not** translated. Pass `LocalizedStringKey`, or localize it first.
+- Translations live in `Resources/Localization/<lang>.lproj/Localizable.strings`. `it.lproj` has no entries, because the keys are already Italian.
+- Strings with a number (`%lld`) need singular/plural forms in `Localizable.stringsdict` for **every** language, Italian included.
+- When a translation reorders arguments, use positional specifiers (`%1$@`, `%2$@`).
+
+`CFBundleDevelopmentRegion` is `en`, so English is the fallback when the system language is not translated. The in-app language picker (`AppLanguage`) writes `AppleLanguages` in the app's own defaults domain, which is the same thing as System Settings › Language & Region › Applications, and takes effect on relaunch.
+- A test instance started with `CLONY_SUPPORT_DIR` still shares that defaults domain with the real app.
+- To try a language without changing anything, pass `-AppleLanguages "(fr)"` on the command line.
+
+`build-app.sh` builds with `-emit-localized-strings` and runs `scripts/check-strings.swift`. The build fails if any language is missing a string used in the code, and the script lists translations that are no longer used. Activity entries and `lastSummary` are stored already translated, so they stay in the language that was active when they were written.
 
 ## Testing
 
@@ -53,7 +67,7 @@ Seed it with a `pairs.json`; the legacy `{id, pathA, pathB, enabled}` form is ac
 - The snapshot (`state/<pairID>.json`) stores **per-side** `FileMeta` (size + mtime) as of the last sync. Comparing each side to its own snapshot entry is what tells "created on A" apart from "deleted on B". Cross-side equality allows 2 s of tolerance (`looksIdentical`) for FAT/exFAT.
 - After executing the plan, the snapshot is **rebuilt from a fresh scan**, not derived from the plan. Paths that differ across sides get no entry, so the next run treats them as new and resolves them without deleting. Paths whose action failed keep their old entry.
 - No snapshot means a pure merge with no deletions. `SyncEngine.resetSnapshot` is used deliberately for this after a folder is relocated or re-trusted.
-- Conflicts: the newer version wins. The loser is renamed to `name (copia in conflitto <timestamp>).ext` and copied to both sides.
+- Conflicts: the newer version wins. The loser is renamed to `name (copia in conflitto <timestamp>).ext` (the label follows the app language) and copied to both sides.
 - Directory deletions are collapsed into one trash operation only if every descendant is also being deleted. Otherwise the directory is kept.
 
 **Safety invariants. Preserve these in any change.**

@@ -6,6 +6,23 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Generali") {
+                Picker("Lingua", selection: $model.language) {
+                    Text("Automatica (lingua di sistema)").tag("")
+                    Divider()
+                    ForEach(AppLanguage.supported, id: \.code) { language in
+                        Text(verbatim: language.name).tag(language.code)
+                    }
+                }
+                if model.language != model.launchLanguage {
+                    HStack {
+                        Text("La nuova lingua verrà usata al prossimo avvio di Clony.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Riavvia ora") { AppLanguage.relaunch() }
+                            .controlSize(.small)
+                    }
+                }
                 Toggle("Avvia Clony al login", isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }))
