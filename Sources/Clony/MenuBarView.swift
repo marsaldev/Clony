@@ -32,29 +32,33 @@ struct MenuBarView: View {
                         } label: {
                             MenuBarPairRow(pair: pair, state: model.state(pair.id))
                         }
-                        .buttonStyle(.plain)
                     }
                 }
+                .buttonStyle(MenuRowButtonStyle())
+                .padding(.horizontal, -6)
             }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 6) {
-                Button("Apri Clony…") { showMainWindow() }
-                Button("Aggiungi coppia di cartelle…") {
+            VStack(spacing: 2) {
+                Button { showMainWindow() } label: {
+                    MenuActionLabel(title: "Apri Clony…", systemImage: "macwindow")
+                }
+                Button {
                     model.isAddingPair = true
                     showMainWindow()
+                } label: {
+                    MenuActionLabel(title: "Aggiungi coppia di cartelle…", systemImage: "plus")
+                }
+
+                Divider().padding(.vertical, 4).padding(.horizontal, 6)
+
+                Button { NSApp.terminate(nil) } label: {
+                    MenuActionLabel(title: "Esci da Clony", systemImage: "power")
                 }
             }
-            .buttonStyle(.borderless)
-
-            Divider()
-
-            HStack {
-                Spacer()
-                Button("Esci da Clony") { NSApp.terminate(nil) }
-                    .buttonStyle(.borderless)
-            }
+            .buttonStyle(MenuRowButtonStyle())
+            .padding(.horizontal, -6)
         }
         .padding(14)
         .frame(width: 340)
@@ -69,7 +73,6 @@ struct MenuBarView: View {
 private struct MenuBarPairRow: View {
     let pair: SyncPair
     let state: PairState
-    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -83,10 +86,50 @@ private struct MenuBarPairRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 5)
-        .padding(.horizontal, 6)
-        .contentShape(Rectangle())
-        .background(RoundedRectangle(cornerRadius: 6).fill(hovering ? Color.primary.opacity(0.08) : .clear))
-        .onHover { hovering = $0 }
+    }
+}
+
+private struct MenuActionLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(title)
+        }
+    }
+}
+
+/// Riga a tutta larghezza evidenziata al passaggio del mouse, come le voci di un menu:
+/// senza bordo i pulsanti nel pannello della barra dei menu sembrano testo semplice.
+private struct MenuRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 5)
+                .padding(.horizontal, 6)
+                .contentShape(Rectangle())
+                .background(RoundedRectangle(cornerRadius: 6).fill(highlight))
+                .opacity(isEnabled ? 1 : 0.5)
+                .onHover { hovering = $0 }
+        }
+
+        private var highlight: Color {
+            guard isEnabled else { return .clear }
+            if configuration.isPressed { return Color.primary.opacity(0.16) }
+            return hovering ? Color.primary.opacity(0.08) : .clear
+        }
     }
 }
