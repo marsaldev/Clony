@@ -142,3 +142,4 @@
 "Usare «%@» come cartella %@?" = "Utiliser « %1$@ » comme dossier %2$@ ?";
 "Verifica in corso…" = "Vérification en cours…";
 "Verifica…" = "Vérification…";
+"%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@) : noms qui ne diffèrent que par les majuscules/minuscules, ils désigneraient le même fichier de l'autre côté. Ignorés tant qu'il en reste plus d'un";

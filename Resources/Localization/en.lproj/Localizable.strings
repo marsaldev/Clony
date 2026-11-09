@@ -142,3 +142,4 @@
 "Usare «%@» come cartella %@?" = "Use “%1$@” as folder %2$@?";
 "Verifica in corso…" = "Checking…";
 "Verifica…" = "Checking…";
+"%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): names that differ only in upper/lower case would be the same file on the other side. Skipped until only one is left";

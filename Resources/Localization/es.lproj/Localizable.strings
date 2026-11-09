@@ -142,3 +142,4 @@
 "Usare «%@» come cartella %@?" = "¿Usar «%1$@» como carpeta %2$@?";
 "Verifica in corso…" = "Comprobando…";
 "Verifica…" = "Comprobando…";
+"%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): nombres que solo difieren en mayúsculas o minúsculas, en el otro lado coincidirían. Se omiten hasta que quede solo uno";

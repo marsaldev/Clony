@@ -142,3 +142,4 @@
 "Usare «%@» come cartella %@?" = "„%1$@“ als Ordner %2$@ verwenden?";
 "Verifica in corso…" = "Wird geprüft …";
 "Verifica…" = "Prüfen …";
+"%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): Namen, die sich nur in Groß-/Kleinschreibung unterscheiden, wären auf der anderen Seite dieselbe Datei. Übersprungen, bis nur noch einer übrig ist";

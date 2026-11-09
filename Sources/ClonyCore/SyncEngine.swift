@@ -101,12 +101,19 @@ public final class SyncEngine: @unchecked Sendable {
 
     public func run(options: SyncOptions = SyncOptions(), cancellation: CancellationFlag? = nil) throws -> SyncReport {
         try Self.validateRoots(rootA, rootB)
-        let snapshot = loadSnapshot()
-        let scans: [Side: [String: FileMeta]] = [
+        let matcher = PathMatcher(rootA: rootA, rootB: rootB)
+        let matched = matcher.match([
             .a: try Scanner.scan(rootA, cancellation: cancellation),
             .b: try Scanner.scan(rootB, cancellation: cancellation),
-        ]
+        ])
+        let scans = matched.scans
+        let snapshot = matcher.rekey(loadSnapshot(), canonical: matched.canonical)
         var report = SyncReport()
+        for (side, paths) in matched.collisions {
+            let letter = side == .a ? "A" : "B"
+            let list = paths.joined(separator: ", ")
+            report.errors.append(String(localized: "\(list) (\(letter)): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo"))
+        }
 
         let plan = makePlan(scans: scans, snapshot: snapshot, report: &report)
 
@@ -149,7 +156,7 @@ public final class SyncEngine: @unchecked Sendable {
             }
         }
 
-        let newSnapshot = try rebuildSnapshot(old: snapshot, failed: failed, cancellation: cancellation)
+        let newSnapshot = try rebuildSnapshot(old: snapshot, failed: failed, matcher: matcher, cancellation: cancellation)
         try saveSnapshot(newSnapshot)
         report.trackedItems = newSnapshot.count
         return report
@@ -289,13 +296,22 @@ public final class SyncEngine: @unchecked Sendable {
 
     /// Lo snapshot viene ricostruito da una nuova scansione invece che dedotto dal piano:
     /// se qualcosa è cambiato durante la sincronizzazione, il giro successivo se ne accorge.
-    private func rebuildSnapshot(old: Snapshot, failed: Set<String>, cancellation: CancellationFlag?) throws -> Snapshot {
-        let scanA = try Scanner.scan(rootA, cancellation: cancellation)
-        let scanB = try Scanner.scan(rootB, cancellation: cancellation)
+    /// I percorsi in collisione restano fuori: quando ne resterà uno solo verrà unito senza cancellare nulla.
+    private func rebuildSnapshot(old: Snapshot, failed: Set<String>, matcher: PathMatcher,
+                                 cancellation: CancellationFlag?) throws -> Snapshot {
+        let scans = matcher.match([
+            .a: try Scanner.scan(rootA, cancellation: cancellation),
+            .b: try Scanner.scan(rootB, cancellation: cancellation),
+        ]).scans
+        let scanA = scans[.a]!, scanB = scans[.b]!
+        // Il percorso canonico può cambiare grafia tra un giro e l'altro: il confronto avviene per chiave.
+        let failedKeys = Set(failed.map(matcher.key))
+        var oldByKey: [String: SnapshotEntry] = [:]
+        for (path, entry) in old { oldByKey[matcher.key(path)] = entry }
         var snapshot = Snapshot()
         for path in Set(scanA.keys).union(scanB.keys) {
-            if failed.contains(path) {
-                if let entry = old[path] { snapshot[path] = entry }
+            if failedKeys.contains(matcher.key(path)) {
+                if let entry = oldByKey[matcher.key(path)] { snapshot[path] = entry }
                 continue
             }
             switch (scanA[path], scanB[path]) {
