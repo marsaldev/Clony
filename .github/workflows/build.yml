@@ -1,0 +1,42 @@
+# Compila l'app (con il controllo delle traduzioni) e prova il motore di sincronizzazione con il CLI.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Un nuovo push annulla la build ancora in corso sullo stesso branch: i minuti macOS costano.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # il numero di build è il numero di commit
+
+      - name: Versione di Swift
+        run: swift --version
+
+      - name: Compila Clony.app
+        run: ./scripts/build-app.sh
+
+      - name: Prova il motore di sincronizzazione
+        run: |
+          swift build -c release --product clony-cli
+          CLI=.build/release/clony-cli
+          T=$(mktemp -d)
+          mkdir -p "$T/a/sub" "$T/b"
+          echo uno > "$T/a/sub/uno.txt"
+          echo due > "$T/b/due.txt"
+          $CLI "$T/a" "$T/b" --state "$T/state.json"
+          test -f "$T/b/sub/uno.txt" && test -f "$T/a/due.txt"
+          # Il secondo giro non deve trovare nulla da fare.
+          test "$($CLI "$T/a" "$T/b" --state "$T/state.json")" = "Già sincronizzate"

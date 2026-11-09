@@ -1,5 +1,10 @@
 # Clony
 
+[![Build](https://github.com/marsaldev/Clony/actions/workflows/build.yml/badge.svg)](https://github.com/marsaldev/Clony/actions/workflows/build.yml)
+![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![Lingue](https://img.shields.io/badge/lingue-IT%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20ES%20%C2%B7%20DE-blue)
+
 App per macOS che tiene sincronizzate, in entrambe le direzioni, coppie di cartelle. Le cartelle possono stare sul Mac, su dischi esterni o su share di rete (NAS).
 
 ## Compilare e avviare
