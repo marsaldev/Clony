@@ -33,6 +33,8 @@ public struct SyncReport: Sendable {
     public var copiedToA = 0, copiedToB = 0
     public var deletedFromA = 0, deletedFromB = 0
     public var conflicts = 0
+    /// Operazioni rimandate perché un file è cambiato tra la scansione e il momento di agire.
+    public var skipped = 0
     /// Elementi presenti nelle cartelle al termine della sincronizzazione.
     public var trackedItems = 0
     public var log: [String] = []
@@ -99,13 +101,25 @@ public final class SyncEngine: @unchecked Sendable {
         if pa.hasPrefix(pb) || pb.hasPrefix(pa) { throw SyncError.sameOrNestedRoots }
     }
 
+    /// Il file è cambiato dopo la scansione: l'operazione viene rimandata al prossimo giro,
+    /// che lo confronterà di nuovo da capo.
+    private struct ChangedSinceScan: Error {}
+
     public func run(options: SyncOptions = SyncOptions(), cancellation: CancellationFlag? = nil) throws -> SyncReport {
         try Self.validateRoots(rootA, rootB)
+        // Le coppie che condividono una cartella (es. A↔Hub e B↔Hub) si danno il turno.
+        return try FolderLock.shared.withLock([rootA, rootB], cancellation: cancellation) {
+            try runLocked(options: options, cancellation: cancellation)
+        }
+    }
+
+    private func runLocked(options: SyncOptions, cancellation: CancellationFlag?) throws -> SyncReport {
         let matcher = PathMatcher(rootA: rootA, rootB: rootB)
-        let matched = matcher.match([
+        let raw: [Side: [String: FileMeta]] = [
             .a: try Scanner.scan(rootA, cancellation: cancellation),
             .b: try Scanner.scan(rootB, cancellation: cancellation),
-        ])
+        ]
+        let matched = matcher.match(raw)
         let scans = matched.scans
         let snapshot = matcher.rekey(loadSnapshot(), canonical: matched.canonical)
         var report = SyncReport()
@@ -130,28 +144,39 @@ public final class SyncEngine: @unchecked Sendable {
             return report
         }
 
+        // Percorsi per cui si tiene la voce del vecchio snapshot: operazioni fallite o rimandate.
         var failed = Set<String>()
         for (path, action) in finalPlan {
             if cancellation?.isCancelled == true { throw SyncError.cancelled }
             do {
+                // Tra la scansione e questo momento i file possono essere cambiati (l'utente o un'altra app
+                // che scrive): si agisce solo se sono ancora come il piano li ha visti.
+                try ensureUnchanged(action, path, scans: scans, raw: raw, matcher: matcher)
                 switch action {
                 case .copy(let from):
                     if scans[from]![path]!.isDirectory {
                         try fm.createDirectory(at: url(from.other, path), withIntermediateDirectories: true)
                     } else {
-                        try atomicCopy(url(from, path), to: url(from.other, path))
+                        let source = scans[from]![path], dest = scans[from.other]![path]
+                        try atomicCopy(url(from, path), to: url(from.other, path)) {
+                            self.isUnchanged(from, path, since: source) && self.isUnchanged(from.other, path, since: dest)
+                        }
                     }
                     if from == .a { report.copiedToB += 1 } else { report.copiedToA += 1 }
                 case .delete(let side):
                     try fm.trashItem(at: url(side, path), resultingItemURL: nil)
                     if side == .a { report.deletedFromA += 1 } else { report.deletedFromB += 1 }
                 case .conflict(let winner):
-                    try resolveConflict(path, winner: winner)
+                    try resolveConflict(path, winner: winner, winnerMeta: scans[winner]![path]!)
                     report.conflicts += 1
                 }
                 report.log.append(describe(action, path, scans: scans))
+            } catch is ChangedSinceScan {
+                failed.formUnion(affectedPaths(path, action, scans: scans))
+                report.skipped += 1
+                report.log.append(String(localized: "Rimandato, modificato durante la sincronizzazione") + "  \(path)")
             } catch {
-                failed.insert(path)
+                failed.formUnion(affectedPaths(path, action, scans: scans))
                 report.errors.append("\(path): \(error.localizedDescription)")
             }
         }
@@ -241,6 +266,57 @@ public final class SyncEngine: @unchecked Sendable {
         }
     }
 
+    // MARK: - Verifiche prima di agire
+
+    /// Vero se l'elemento è ancora com'era nella scansione (`nil` = non esisteva).
+    private func isUnchanged(_ side: Side, _ path: String, since expected: FileMeta?) -> Bool {
+        switch Scanner.current(url(side, path)) {
+        case .present(let meta): return expected.map { meta.unchangedSinceScan($0) } ?? false
+        case .missing: return expected == nil
+        case .unreadable: return false
+        }
+    }
+
+    private func ensureUnchanged(_ action: Action, _ path: String, scans: [Side: [String: FileMeta]],
+                                 raw: [Side: [String: FileMeta]], matcher: PathMatcher) throws {
+        let unchanged: Bool
+        switch action {
+        case .copy(let from):
+            // Creare una cartella non può far perdere nulla.
+            if scans[from]![path]!.isDirectory { return }
+            unchanged = isUnchanged(from, path, since: scans[from]![path])
+                && isUnchanged(from.other, path, since: scans[from.other]![path])
+        case .delete(let side):
+            unchanged = isUnchanged(side, path, since: scans[side]![path])
+                && isUnchanged(side.other, path, since: nil)
+                && (!scans[side]![path]!.isDirectory || subtreeUnchanged(side, path, raw: raw[side]!, matcher: matcher))
+        case .conflict:
+            unchanged = isUnchanged(.a, path, since: scans[.a]![path]) && isUnchanged(.b, path, since: scans[.b]![path])
+        }
+        if !unchanged { throw ChangedSinceScan() }
+    }
+
+    /// Una cartella va nel Cestino tutta intera: niente al suo interno deve essere comparso o cambiato.
+    /// Il confronto avviene con la scansione grezza, che include anche gli elementi in collisione.
+    private func subtreeUnchanged(_ side: Side, _ path: String, raw: [String: FileMeta], matcher: PathMatcher) -> Bool {
+        guard let now = try? Scanner.scan(url(side, path)) else { return false }
+        let prefix = matcher.key(path) + "/"
+        var expected: [String: FileMeta] = [:]
+        for (p, meta) in raw where matcher.key(p).hasPrefix(prefix) { expected[matcher.key(p)] = meta }
+        guard expected.count == now.count else { return false }
+        return now.allSatisfy { rel, meta in
+            expected[matcher.key(path + "/" + rel)].map { meta.unchangedSinceScan($0) } ?? false
+        }
+    }
+
+    /// Se un'operazione non va a buon fine si tiene il vecchio stato anche per il contenuto
+    /// della cartella: altrimenti il prossimo giro scambierebbe una cancellazione per una creazione.
+    private func affectedPaths(_ path: String, _ action: Action, scans: [Side: [String: FileMeta]]) -> [String] {
+        guard case .delete(let side) = action, scans[side]![path]!.isDirectory else { return [path] }
+        let prefix = path + "/"
+        return [path] + scans[side]!.keys.filter { $0.hasPrefix(prefix) }
+    }
+
     // MARK: - Operazioni sui file
 
     private func url(_ side: Side, _ path: String) -> URL {
@@ -248,11 +324,17 @@ public final class SyncEngine: @unchecked Sendable {
     }
 
     /// Copia su file temporaneo e rinomina: chi osserva la destinazione non vede mai un file a metà.
-    private func atomicCopy(_ source: URL, to dest: URL) throws {
+    /// `stillValid` viene richiamata a copia finita, subito prima di rinominare: se il file di origine
+    /// è cambiato durante la copia, o la destinazione è stata modificata nel frattempo, non si sovrascrive nulla.
+    private func atomicCopy(_ source: URL, to dest: URL, stillValid: () -> Bool) throws {
         let parent = dest.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         let tmp = parent.appendingPathComponent(Scanner.tempPrefix + UUID().uuidString)
         try fm.copyItem(at: source, to: tmp)
+        guard stillValid() else {
+            try? fm.removeItem(at: tmp)
+            throw ChangedSinceScan()
+        }
         if rename(tmp.path, dest.path) != 0 {
             let code = errno
             try? fm.removeItem(at: tmp)
@@ -262,12 +344,17 @@ public final class SyncEngine: @unchecked Sendable {
 
     /// Entrambi i lati finiscono con la versione vincente al percorso originale
     /// e con la versione perdente come "copia in conflitto".
-    private func resolveConflict(_ path: String, winner: Side) throws {
+    /// Se nel frattempo qualcosa cambia, la versione perdente resta comunque salva come copia in conflitto.
+    private func resolveConflict(_ path: String, winner: Side, winnerMeta: FileMeta) throws {
         let loser = winner.other
         let conflictPath = conflictCopyPath(for: path)
         try fm.moveItem(at: url(loser, path), to: url(loser, conflictPath))
-        try atomicCopy(url(loser, conflictPath), to: url(winner, conflictPath))
-        try atomicCopy(url(winner, path), to: url(loser, path))
+        try atomicCopy(url(loser, conflictPath), to: url(winner, conflictPath)) {
+            self.isUnchanged(winner, conflictPath, since: nil)
+        }
+        try atomicCopy(url(winner, path), to: url(loser, path)) {
+            self.isUnchanged(winner, path, since: winnerMeta) && self.isUnchanged(loser, path, since: nil)
+        }
     }
 
     private func conflictCopyPath(for path: String) -> String {

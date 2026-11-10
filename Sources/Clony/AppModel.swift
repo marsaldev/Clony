@@ -34,6 +34,9 @@ final class AppModel: ObservableObject {
     private var watchedPaths: [UUID: [String]] = [:]
     private var pendingSyncs: [UUID: DispatchWorkItem] = [:]
     private var rerunRequested: Set<UUID> = []
+    /// Ripetizioni consecutive dovute a file cambiati durante la sincronizzazione, con un tetto
+    /// per non girare all'infinito se un file continua a cambiare.
+    private var skipReruns: [UUID: Int] = [:]
     private var cancellations: [UUID: CancellationFlag] = [:]
     /// Una coda per coppia: una share di rete che non risponde non deve bloccare le altre.
     private var queues: [UUID: DispatchQueue] = [:]
@@ -259,6 +262,12 @@ final class AppModel: ObservableObject {
                 pairs[index].trackedItems = report.trackedItems
                 savePairs()
                 state.phase = report.errors.first.map { .error($0) } ?? .idle
+                if report.skipped == 0 {
+                    skipReruns[id] = nil
+                } else if skipReruns[id, default: 0] < 3 {
+                    skipReruns[id, default: 0] += 1
+                    rerunRequested.insert(id)
+                }
                 if report.totalChanges > 0 {
                     log(pairs[index], report.summary, details: report.log)
                 }

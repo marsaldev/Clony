@@ -108,6 +108,7 @@
 "Queste due cartelle sono già sincronizzate tra loro." = "These two folders are already synced with each other.";
 "Qui compariranno le sincronizzazioni, i dischi collegati e scollegati e gli eventuali errori." = "Syncs, connected and disconnected disks, and any errors will appear here.";
 "Riavvia ora" = "Restart Now";
+"Rimandato, modificato durante la sincronizzazione" = "Postponed, changed during sync";
 "Rimuovere «%@»?" = "Remove “%@”?";
 "Rimuovi coppia" = "Remove Pair";
 "Rimuovi coppia…" = "Remove Pair…";

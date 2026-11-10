@@ -108,6 +108,7 @@
 "Queste due cartelle sono già sincronizzate tra loro." = "Ces deux dossiers sont déjà synchronisés entre eux.";
 "Qui compariranno le sincronizzazioni, i dischi collegati e scollegati e gli eventuali errori." = "Les synchronisations, les disques connectés et déconnectés ainsi que les éventuelles erreurs apparaîtront ici.";
 "Riavvia ora" = "Relancer maintenant";
+"Rimandato, modificato durante la sincronizzazione" = "Reporté, modifié pendant la synchronisation";
 "Rimuovere «%@»?" = "Supprimer « %@ » ?";
 "Rimuovi coppia" = "Supprimer la paire";
 "Rimuovi coppia…" = "Supprimer la paire…";
