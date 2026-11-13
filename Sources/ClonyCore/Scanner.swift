@@ -52,35 +52,88 @@ public enum Scanner {
     /// Qualsiasi errore di lettura interrompe la scansione: un sottoalbero illeggibile
     /// sembrerebbe "cancellato" e la cancellazione verrebbe propagata all'altro lato.
     static func scan(_ root: URL, cancellation: CancellationFlag? = nil) throws -> [String: FileMeta] {
-        let keys = metaKeys
         let base = root.resolvingSymlinksInPath().standardizedFileURL
         let prefix = base.path.hasSuffix("/") ? base.path : base.path + "/"
         var firstError: Error?
         guard let en = FileManager.default.enumerator(
-            at: base, includingPropertiesForKeys: keys, options: [],
+            at: base, includingPropertiesForKeys: nil, options: [],
             errorHandler: { url, error in
                 if firstError == nil { firstError = SyncError.scanFailed(url.path, error.localizedDescription) }
                 return false
             })
         else { throw SyncError.scanFailed(base.path, String(localized: "impossibile leggere la cartella")) }
 
-        var result: [String: FileMeta] = [:]
+        // Fase 1: elenco dei percorsi. Niente chiavi e niente standardizedFileURL: su SMB ognuno
+        // costerebbe una richiesta di rete per elemento. Gli URL dell'enumeratore sono già normalizzati.
+        var entries: [(url: URL, path: String)] = []
         for case let url as URL in en {
-            if result.count % 256 == 0, cancellation?.isCancelled == true { throw SyncError.cancelled }
-            let name = url.lastPathComponent
-            let values = try url.resourceValues(forKeys: Set(keys))
-            let meta = Self.meta(values)
-            let isDir = meta.isDirectory
-            if isIgnored(name) {
-                if isDir { en.skipDescendants() }
+            if entries.count % 256 == 0, cancellation?.isCancelled == true { throw SyncError.cancelled }
+            if isIgnored(url.lastPathComponent) {
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { en.skipDescendants() }
                 continue
             }
-            let path = url.standardizedFileURL.path
+            let path = url.path
             guard path.hasPrefix(prefix) else { throw SyncError.scanFailed(path, String(localized: "percorso inatteso")) }
-            result[String(path.dropFirst(prefix.count))] = meta
+            entries.append((url, String(path.dropFirst(prefix.count))))
         }
         if let firstError { throw firstError }
+
+        // Fase 2: dimensione e data di ogni elemento, con lstat (URL.resourceValues è decine di volte più lento,
+        // soprattutto su SMB) e in parallelo, perché su rete ogni lettura è una richiesta.
+        var metas = [FileMeta?](repeating: nil, count: entries.count)
+        let lock = NSLock()
+        var readError: Error?
+        let workers = min(16, max(1, entries.count / 64))
+        let queue = DispatchQueue(label: "dev.marcosalvatore.clony.scan", attributes: .concurrent)
+        let group = DispatchGroup()
+        let keys = Set(metaKeys)
+        metas.withUnsafeMutableBufferPointer { buffer in
+            let out = buffer
+            for worker in 0..<workers {
+                group.enter()
+                queue.async {
+                    defer { group.leave() }
+                    var i = worker
+                    while i < entries.count {
+                        if cancellation?.isCancelled == true {
+                            lock.lock(); if readError == nil { readError = SyncError.cancelled }; lock.unlock()
+                            return
+                        }
+                        lock.lock(); let failed = readError != nil; lock.unlock()
+                        if failed { return }
+                        do {
+                            out[i] = try readMeta(entries[i].url, keys: keys)
+                        } catch {
+                            lock.lock(); if readError == nil { readError = error }; lock.unlock()
+                            return
+                        }
+                        i += workers
+                    }
+                }
+            }
+            group.wait()
+        }
+        if let readError { throw readError }
+
+        var result: [String: FileMeta] = [:]
+        result.reserveCapacity(entries.count)
+        for (i, entry) in entries.enumerated() { result[entry.path] = metas[i] }
         return result
+    }
+
+    /// Come `meta(_:)` ma con lstat. Il mtime è calcolato rispetto al 2001, come fa Foundation,
+    /// così coincide al bit con quello degli snapshot già salvati.
+    private static func readMeta(_ url: URL, keys: Set<URLResourceKey>) throws -> FileMeta {
+        var st = stat()
+        guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) != S_IFLNK else {
+            return meta(try url.resourceValues(forKeys: keys))
+        }
+        let isDir = (st.st_mode & S_IFMT) == S_IFDIR
+        let seconds = Double(Int64(st.st_mtimespec.tv_sec) - 978_307_200) + Double(st.st_mtimespec.tv_nsec) / 1e9
+        return FileMeta(
+            isDirectory: isDir,
+            size: isDir ? 0 : Int64(st.st_size),
+            mtime: Date(timeIntervalSinceReferenceDate: seconds).timeIntervalSince1970)
     }
 
     static let metaKeys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]

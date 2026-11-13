@@ -44,7 +44,7 @@ final class AppModel: ObservableObject {
     private var volumeObservers: [NSObjectProtocol] = []
     private var volumesChangedWork: DispatchWorkItem?
 
-    var isSyncingAny: Bool { states.values.contains { $0.phase == .syncing } }
+    var isSyncingAny: Bool { states.values.contains(where: \.isBusy) }
     var needsAttention: Bool { states.values.contains(where: \.needsAttention) }
 
     init() {
@@ -187,14 +187,24 @@ final class AppModel: ObservableObject {
     }
 
     /// Verifica tutte le coppie: sincronizza quelle attive, controlla solo la disponibilità di quelle in pausa.
-    private func checkAll() {
+    /// Con `networkMinAge` le coppie su una share di rete già monitorate e sincronizzate da meno
+    /// di quel tempo vengono saltate: scansionare una NAS è lento e le modifiche locali
+    /// arrivano comunque da FSEvents.
+    private func checkAll(networkMinAge: TimeInterval = 0) {
         for pair in pairs {
-            if pair.enabled { sync(pair.id) } else { run(pair.id, force: false, checkOnly: true) }
+            if !pair.enabled { run(pair.id, force: false, checkOnly: true); continue }
+            if networkMinAge > 0, isNetwork(pair), watchedPaths[pair.id] != nil,
+               let last = pair.lastSync, Date().timeIntervalSince(last) < networkMinAge { continue }
+            sync(pair.id, quiet: true)
         }
     }
 
-    func sync(_ id: UUID, force: Bool = false) {
-        run(id, force: force, checkOnly: false)
+    private func isNetwork(_ pair: SyncPair) -> Bool {
+        pair.a.volume?.isNetwork == true || pair.b.volume?.isNetwork == true
+    }
+
+    func sync(_ id: UUID, force: Bool = false, quiet: Bool = false) {
+        run(id, force: force, checkOnly: false, quiet: quiet)
     }
 
     private func scheduleSync(_ id: UUID) {
@@ -206,18 +216,23 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + debounceDelay, execute: work)
     }
 
-    private func run(_ id: UUID, force: Bool, checkOnly: Bool) {
+    private func run(_ id: UUID, force: Bool, checkOnly: Bool, quiet: Bool = false) {
         guard let pair = pair(id) else { return }
         if states[id]?.phase == .syncing {
             if !checkOnly { rerunRequested.insert(id) }
             return
         }
         states[id, default: PairState()].phase = .syncing
+        // Il controllo silenzioso vale solo dopo la prima verifica, quando lo stato dei lati è già noto.
+        states[id]?.quiet = quiet && !(states[id]?.sides.isEmpty ?? true)
 
         let flag = CancellationFlag()
         cancellations[id] = flag
         let snapshotURL = Storage.snapshotURL(for: id)
-        let options = SyncOptions(allowMassDeletion: force)
+        let options = SyncOptions(allowMassDeletion: force, onPlanned: { [weak self] count in
+            guard count > 0 else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.states[id]?.quiet = false } }
+        })
 
         queue(for: id).async { [weak self] in
             var sides: [Side: FolderAvailability] = [.a: pair.a.resolve(), .b: pair.b.resolve()]
@@ -246,6 +261,7 @@ final class AppModel: ObservableObject {
         var state = states[id] ?? PairState()
         let previous = state.sides
         state.sides = sides
+        state.quiet = false
         logAvailabilityChanges(pairs[index], from: previous, to: sides)
 
         if !state.bothAvailable {
@@ -367,7 +383,8 @@ final class AppModel: ObservableObject {
     private func volumesChanged() {
         // Un volume appena montato può impiegare un attimo a essere pronto.
         volumesChangedWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.checkAll() } }
+        // Il montaggio di un volume qualsiasi non giustifica una nuova scansione delle NAS già a posto.
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.checkAll(networkMinAge: .infinity) } }
         volumesChangedWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
@@ -392,7 +409,14 @@ final class AppModel: ObservableObject {
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(periodicMinutes * 60), repeats: true) { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.checkAll() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // Le coppie su rete (scansione lenta) si ricontrollano al massimo ogni 30 minuti.
+                    let minutes = max(self.periodicMinutes, 30)
+                    self.checkAll(networkMinAge: TimeInterval(minutes * 60 - 30))
+                }
+            }
         }
     }
 

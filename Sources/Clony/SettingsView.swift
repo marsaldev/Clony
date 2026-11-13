@@ -33,7 +33,7 @@ struct SettingsView: View {
                     Text("Ogni 30 minuti").tag(30)
                     Text("Ogni ora").tag(60)
                 }
-                Text("Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile.")
+                Text("Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile. Per le coppie con una share di rete, che si scansionano più lentamente, si controlla al massimo ogni 30 minuti.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

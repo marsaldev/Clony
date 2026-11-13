@@ -80,7 +80,8 @@ enum Presentation {
     }
 
     static func statusLine(_ pair: SyncPair, _ state: PairState) -> String {
-        switch state.phase {
+        // Un controllo di routine che non ha trovato nulla da fare si mostra come stato normale.
+        switch state.isBusy || state.phase != .syncing ? state.phase : .idle {
         case .syncing:
             return state.sides.isEmpty ? String(localized: "Verifica in corso…") : String(localized: "Sincronizzazione in corso…")
         case .waiting:
@@ -117,7 +118,7 @@ struct StatusIcon: View {
 
     var body: some View {
         Group {
-            if state.phase == .syncing {
+            if state.isBusy {
                 ProgressView().controlSize(.small)
             } else if state.needsAttention {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)

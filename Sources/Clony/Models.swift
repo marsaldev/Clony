@@ -78,8 +78,14 @@ struct PairState {
     }
 
     var phase: Phase = .idle
+    /// Controllo di routine (timer, volumi) ancora senza operazioni da fare: non va mostrato come
+    /// sincronizzazione. Diventa `false` appena il piano contiene delle operazioni.
+    var quiet = false
     /// nil finché la disponibilità non è stata verificata.
     var sides: [Side: FolderAvailability] = [:]
+
+    /// Sincronizzazione che l'utente deve vedere: non un controllo di routine che non ha trovato nulla.
+    var isBusy: Bool { phase == .syncing && !quiet }
 
     var bothAvailable: Bool { sides[.a]?.url != nil && sides[.b]?.url != nil }
 

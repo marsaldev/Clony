@@ -78,7 +78,7 @@
 "Lascia vuoto per usare i nomi delle cartelle." = "Déjalo vacío para usar los nombres de las carpetas.";
 "Le cartelle e i file restano dove sono: Clony smette solo di sincronizzarli." = "Las carpetas y los archivos se quedan donde están: Clony solo deja de sincronizarlos.";
 "Le due cartelle coincidono o una è contenuta nell'altra" = "Las dos carpetas coinciden o una está dentro de la otra";
-"Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile." = "Los cambios se sincronizan en cuanto se producen. La comprobación periódica sirve para los recursos compartidos de red, donde macOS no siempre avisa de los cambios, y para detectar cuando un NAS vuelve a estar accesible.";
+"Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile. Per le coppie con una share di rete, che si scansionano più lentamente, si controlla al massimo ogni 30 minuti." = "Los cambios se sincronizan en cuanto se producen. La comprobación periódica sirve para los recursos compartidos de red, donde macOS no siempre avisa de los cambios, y para detectar cuando un NAS vuelve a estar accesible. Los pares con un recurso de red, más lentos de analizar, se comprueban como máximo cada 30 minutos.";
 "Lettura fallita di %@: %@" = "Error al leer %1$@: %2$@";
 "Lingua" = "Idioma";
 "Mai" = "Nunca";

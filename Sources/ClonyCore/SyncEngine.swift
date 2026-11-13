@@ -23,9 +23,13 @@ public struct SyncOptions: Sendable {
     public var allowMassDeletion = false
     /// Calcola le operazioni senza eseguirle.
     public var dryRun = false
-    public init(allowMassDeletion: Bool = false, dryRun: Bool = false) {
+    /// Chiamata appena il piano è pronto, con il numero di operazioni da eseguire (anche 0).
+    /// Permette all'app di mostrare l'avanzamento solo quando c'è davvero qualcosa da fare.
+    public var onPlanned: (@Sendable (Int) -> Void)?
+    public init(allowMassDeletion: Bool = false, dryRun: Bool = false, onPlanned: (@Sendable (Int) -> Void)? = nil) {
         self.allowMassDeletion = allowMassDeletion
         self.dryRun = dryRun
+        self.onPlanned = onPlanned
     }
 }
 
@@ -138,6 +142,7 @@ public final class SyncEngine: @unchecked Sendable {
         }
 
         let finalPlan = collapseDirectoryDeletions(plan, scans: scans)
+        options.onPlanned?(finalPlan.count)
 
         if options.dryRun {
             for (path, action) in finalPlan { report.log.append(describe(action, path, scans: scans)) }
