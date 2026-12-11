@@ -30,6 +30,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Clony "$APP/Contents/MacOS/Clony"
 # Icona compilata da Resources/AppIcon.icon con scripts/build-icon.sh.
 cp Resources/Assets.car Resources/AppIcon.icns "$APP/Contents/Resources/"
+# Licenza (PolyForm Noncommercial): viaggia con l'app.
+cp LICENSE "$APP/Contents/Resources/LICENSE"
 # Traduzioni: una cartella <lingua>.lproj per lingua.
 cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 LOCALIZATIONS=$(for d in Resources/Localization/*.lproj; do print -n "<string>${${d:t}%.lproj}</string>"; done)
