@@ -52,7 +52,10 @@ public enum Scanner {
     /// Qualsiasi errore di lettura interrompe la scansione: un sottoalbero illeggibile
     /// sembrerebbe "cancellato" e la cancellazione verrebbe propagata all'altro lato.
     static func scan(_ root: URL, cancellation: CancellationFlag? = nil) throws -> [String: FileMeta] {
-        let base = root.resolvingSymlinksInPath().standardizedFileURL
+        // realpath e non resolvingSymlinksInPath: quest'ultimo toglie il "/private" iniziale (/private/var → /var),
+        // mentre l'enumeratore restituisce i percorsi reali e il confronto del prefisso fallirebbe.
+        let base = realpath(root.path, nil).map { p -> URL in defer { free(p) }; return URL(fileURLWithPath: String(cString: p)) }
+            ?? root.resolvingSymlinksInPath().standardizedFileURL
         let prefix = base.path.hasSuffix("/") ? base.path : base.path + "/"
         var firstError: Error?
         guard let en = FileManager.default.enumerator(
