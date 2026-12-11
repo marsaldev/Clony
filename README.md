@@ -40,6 +40,7 @@ Mentre la finestra è aperta Clony compare nel Dock e in Cmd-Tab; chiusa la fine
 | File nuovo o modificato su un lato | Viene copiato sull'altro lato |
 | File cancellato su un lato e invariato sull'altro | Viene spostato nel **Cestino** anche sull'altro lato |
 | File cancellato su un lato ma modificato sull'altro | Vince la modifica: il file viene ricopiato |
+| File cancellato su un lato, ma l'altro volume non ha il Cestino (tipico delle share di rete) | Non viene cancellato: compare tra gli elementi **da decidere** e scegli se ricopiarlo o eliminarlo definitivamente |
 | File modificato su entrambi i lati | Vince il più recente; l'altra versione resta su entrambi i lati come `nome (copia in conflitto <data>).ext` |
 
 Alla prima sincronizzazione di una coppia il contenuto delle due cartelle viene **unito**, senza cancellare nulla.
@@ -73,7 +74,7 @@ Ogni cartella sincronizzata contiene un piccolo file nascosto `.clony`. Se manca
 
 ## Altre protezioni
 
-- Nulla viene cancellato definitivamente: le cancellazioni finiscono nel Cestino.
+- Nulla viene cancellato definitivamente senza che tu lo confermi: le cancellazioni finiscono nel Cestino e, dove il Cestino non c'è, decidi tu file per file.
 - Se una sincronizzazione cestinerebbe 10 o più elementi, e più della metà di quelli sincronizzati, Clony si ferma e chiede conferma.
 - Se una sottocartella non è leggibile, la sincronizzazione si interrompe invece di scambiare il contenuto illeggibile per un contenuto cancellato.
 - I file vengono scritti in modo atomico: prima su un file temporaneo, poi rinominati.

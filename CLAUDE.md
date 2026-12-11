@@ -71,7 +71,7 @@ Seed it with a `pairs.json`; the legacy `{id, pathA, pathB, enabled}` form is ac
 - Directory deletions are collapsed into one trash operation only if every descendant is also being deleted. Otherwise the directory is kept.
 
 **Safety invariants. Preserve these in any change.**
-- Deletions always go to the Trash (`trashItem`), never permanent removal.
+- Deletions always go to the Trash (`trashItem`), never permanent removal. The engine first checks that the volume has a Trash (`canTrash`). Network shares usually don't: the item is not deleted and not reported as an error, it becomes a `PendingDecision` in `SyncReport.pendingDecisions` (old snapshot entry kept, so the proposal stays stable). Only `SyncEngine.resolve` acts on it, after the user picks `.restore` (copy back to the other side) or `.deletePermanently` (confirmed in the UI). Never delete permanently anywhere else.
 - Any scan error aborts the sync, because an unreadable subtree would look deleted.
 - `massDeletion` guard: at least 10 deletions and more than half of the synced items requires `allowMassDeletion`.
 - Writes are atomic: copy to `.clony-tmp-*`, then `rename(2)`.
@@ -93,6 +93,8 @@ Flow of a sync (`run` → per-pair `DispatchQueue` → `finish` on main):
 2. Only if both are available, run the engine.
 3. If the run had problems, re-resolve, since the disk may have vanished mid-sync.
 4. In `finish`, map the result to `PairState.Phase`.
+
+`PairState.decisions` holds the pending decisions (in memory, regenerated on each run); a non-empty list counts as `needsAttention` and `PairDetailView` shows it as `DecisionsCard`. `clony-cli --resolve restore|delete` exercises `resolve`.
 
 A side that is not mounted gives `.waiting`, a normal state and not an error. Anything that `needsAttention` (folder missing or not recognized, an error, or a pending confirmation) is shown in orange.
 
