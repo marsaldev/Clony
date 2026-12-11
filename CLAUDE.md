@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Clony is a macOS (15+) app that keeps pairs of folders synchronized in both directions. Folders may live on the boot disk, external drives or network shares (NAS). The app has a menu bar extra plus a full window. Code comments and the README are in **Italian**: keep new ones in Italian. UI strings are written in Italian in the code and translated into English, French, Spanish and German (see Localization).
+Clony is a macOS (15+) app that keeps pairs of folders synchronized in both directions. Folders may live on the boot disk, external drives or network shares (NAS). The app has a menu bar extra plus a full window. Code comments are in **Italian**: keep new ones in Italian. The README is in English (`README.md`) with an Italian copy (`README.it.md`): keep them in step. The public website is in `docs/` (GitHub Pages, English and `docs/it/`). UI strings are written in Italian in the code and translated into English, French, Spanish and German (see Localization).
 
 ## Build and run
 

@@ -1,89 +1,93 @@
 # Clony
 
+🇬🇧 English · [🇮🇹 Italiano](README.it.md) · [Website](https://marsaldev.github.io/Clony/)
+
 [![Build](https://github.com/marsaldev/Clony/actions/workflows/build.yml/badge.svg)](https://github.com/marsaldev/Clony/actions/workflows/build.yml)
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Lingue](https://img.shields.io/badge/lingue-IT%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20ES%20%C2%B7%20DE-blue)
+![Languages](https://img.shields.io/badge/languages-IT%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20ES%20%C2%B7%20DE-blue)
 
-App per macOS che tiene sincronizzate, in entrambe le direzioni, coppie di cartelle. Le cartelle possono stare sul Mac, su dischi esterni o su share di rete (NAS).
+A macOS app that keeps pairs of folders synchronized in both directions. The folders can live on your Mac, on external drives or on network shares (NAS).
 
-## Compilare e avviare
+## Download
 
-Servono macOS 15 o successivo e gli strumenti Swift (bastano i Command Line Tools).
+Get the latest notarized build from [GitHub Releases](https://github.com/marsaldev/Clony/releases), unzip it and move `Clony.app` to `/Applications`. Requires macOS 15 or later.
+
+## Build and run
+
+You need macOS 15 or later and the Swift tools (the Command Line Tools are enough).
 
 ```sh
 ./scripts/build-app.sh
 open build/Clony.app
 ```
 
-Per l'avvio al login conviene spostare l'app in `/Applications` prima di attivare l'opzione.
+To launch at login, move the app to `/Applications` before turning the option on.
 
-La versione è nel file `VERSION`. L'icona è un file di Icon Composer (`Resources/AppIcon.icon`); dopo averla modificata si rigenerano `Resources/Assets.car` e `Resources/AppIcon.icns` con `./scripts/build-icon.sh`, che richiede Xcode 26 o successivo.
+The version lives in the `VERSION` file. The icon is an Icon Composer file (`Resources/AppIcon.icon`); after editing it, regenerate `Resources/Assets.car` and `Resources/AppIcon.icns` with `./scripts/build-icon.sh`, which requires Xcode 26 or later.
 
-Le release si scaricano da [GitHub](https://github.com/marsaldev/Clony/releases).
+## Interface
 
-## Interfaccia
+- **Menu bar**: the status of every pair at a glance, "Sync all", and a shortcut to open the window.
+- **Main window** (from the menu bar: "Open Clony…"):
+  - a sidebar with the pairs and their status;
+  - a detail page for each pair, with the two folders, where they live (Mac, external drive, NAS), whether they are available, the actions you can take, and the history listing the files copied or trashed;
+  - **Activity**: the full history, filterable to problems only;
+  - **Settings**: launch at login, how often to check, and how conflicts are handled.
 
-- **Barra dei menu**: stato di ogni coppia a colpo d'occhio, "Sincronizza tutto", apertura della finestra.
-- **Finestra principale** (dalla barra dei menu: "Apri Clony…"):
-  - barra laterale con le coppie e il loro stato;
-  - dettaglio di ogni coppia, con le due cartelle, dove si trovano (Mac, disco esterno, NAS), se sono disponibili, le azioni possibili e la cronologia con l'elenco dei file copiati o cestinati;
-  - **Attività**: cronologia completa, filtrabile per soli problemi;
-  - **Impostazioni**: avvio al login e frequenza del controllo periodico.
+While the window is open Clony appears in the Dock and in Cmd-Tab; once it is closed, only the menu bar item remains. On first launch, with no pairs yet, the window opens by itself.
 
-Mentre la finestra è aperta Clony compare nel Dock e in Cmd-Tab; chiusa la finestra, resta solo nella barra dei menu. Al primo avvio, senza coppie, la finestra si apre da sola.
+## Sync rules
 
-## Regole di sincronizzazione
-
-| Situazione | Risultato |
+| Situation | Result |
 |---|---|
-| File nuovo o modificato su un lato | Viene copiato sull'altro lato |
-| File cancellato su un lato e invariato sull'altro | Viene spostato nel **Cestino** anche sull'altro lato |
-| File cancellato su un lato ma modificato sull'altro | Vince la modifica: il file viene ricopiato |
-| File cancellato su un lato, ma l'altro volume non ha il Cestino (tipico delle share di rete) | Non viene cancellato: compare tra gli elementi **da decidere** e scegli se ricopiarlo o eliminarlo definitivamente |
-| File modificato su entrambi i lati | Vince il più recente; l'altra versione resta su entrambi i lati come `nome (copia in conflitto <data>).ext`. Con l'opzione «Chiedi cosa fare con i conflitti» (Impostazioni) scegli tu quale tenere: l'altra versione resta comunque come copia in conflitto |
+| File new or modified on one side | Copied to the other side |
+| File deleted on one side and unchanged on the other | Moved to the **Trash** on the other side too |
+| File deleted on one side but modified on the other | The modification wins: the file is copied back |
+| File deleted on one side, but the other volume has no Trash (typical of network shares) | Not deleted: it shows up among the items **to decide**, and you choose whether to copy it back or delete it permanently |
+| File modified on both sides | The newest wins; the other version stays on both sides as `name (conflicted copy <date>).ext`. With the "Ask what to do with conflicts" option (Settings) you pick which one to keep; the other version is still kept as a conflicted copy |
 
-Alla prima sincronizzazione di una coppia il contenuto delle due cartelle viene **unito**, senza cancellare nulla.
+On the first sync of a pair the contents of the two folders are **merged**, and nothing is deleted.
 
-## Dischi esterni e NAS
+## External drives and NAS
 
-Per ogni cartella Clony registra il volume su cui si trova:
+For each folder Clony records the volume it lives on:
 
-- **Dischi esterni**: identificati dall'UUID del filesystem. Il disco viene ritrovato anche se macOS lo monta con un altro nome (es. `/Volumes/Backup 1`).
-- **Share di rete**: identificate da server e nome della share (es. `smb://nas.local/Foto`), anche se montate con un altro utente.
+- **External drives** are identified by the filesystem UUID. The drive is found again even if macOS mounts it under another name (e.g. `/Volumes/Backup 1`).
+- **Network shares** are identified by server and share name (e.g. `smb://nas.local/Photos`), even if mounted with a different user.
 
-Quando una cartella non è disponibile:
+When a folder is not available:
 
-| Stato | Cosa succede | Cosa puoi fare |
+| State | What happens | What you can do |
 |---|---|---|
-| Disco non collegato / NAS non raggiungibile | La coppia è sospesa. Le modifiche fatte nel frattempo sull'altra cartella vengono sincronizzate al ricollegamento, comprese le cancellazioni. | Collega il disco. Per un NAS c'è il pulsante **Connetti**, che monta la share tramite Finder. |
-| Cartella non trovata (volume presente, cartella no) | Sospesa | **Individua…** per indicare dove è stata spostata |
-| Cartella non riconosciuta (manca il file `.clony`) | Sospesa | **Usa questa cartella** se è quella giusta, oppure **Individua…** |
+| Drive not connected / NAS unreachable | The pair is paused. Changes made meanwhile on the other folder are synced when it comes back, deletions included. | Connect the drive. For a NAS there is a **Connect** button that mounts the share through Finder. |
+| Folder not found (volume present, folder missing) | Paused | **Locate…** to point to where it was moved |
+| Folder not recognized (the `.clony` file is missing) | Paused | **Use this folder** if it is the right one, or **Locate…** |
 
-In più:
+Also:
 
-- La sincronizzazione riparte da sola quando un volume viene montato. Per le share che tornano raggiungibili senza un nuovo montaggio interviene il controllo periodico.
-- Quando un disco sta per essere espulso, la sincronizzazione in corso viene interrotta per non bloccare l'espulsione.
-- Ogni coppia ha la sua coda di lavoro: un NAS che non risponde non blocca le altre coppie.
-- Un punto di montaggio rimasto vuoto in `/Volumes` dopo una disconnessione brusca non viene scambiato per il disco svuotato.
-- Dopo **Individua…** o **Usa questa cartella** la sincronizzazione successiva unisce i contenuti senza cancellare nulla.
+- Syncing resumes by itself when a volume is mounted. For shares that become reachable again without a new mount, the periodic check takes over.
+- When a drive is about to be ejected, the sync in progress is interrupted so it does not block the eject.
+- Every pair has its own work queue: a NAS that does not respond does not block the other pairs.
+- A mount point left empty in `/Volumes` after an abrupt disconnection is not mistaken for the emptied drive.
+- After **Locate…** or **Use this folder**, the next sync merges the contents without deleting anything.
 
-### Il file `.clony`
+### The `.clony` file
 
-Ogni cartella sincronizzata contiene un piccolo file nascosto `.clony`. Se manca, Clony non tocca la cartella. Protegge dal caso in cui la cartella venga ricreata vuota, o sostituita, e la sincronizzazione propaghi la "cancellazione" di tutto all'altro lato. Il file non viene sincronizzato. Quando si rimuove una coppia viene cancellato, a meno che la cartella non sia usata da un'altra coppia.
+Every synced folder contains a small hidden `.clony` file. If it is missing, Clony does not touch the folder. This protects against the folder being recreated empty, or replaced, and the sync propagating the "deletion" of everything to the other side. The file itself is not synced. When a pair is removed the file is deleted, unless the folder is used by another pair.
 
-## Altre protezioni
+## Other safeguards
 
-- Nulla viene cancellato definitivamente senza che tu lo confermi: le cancellazioni finiscono nel Cestino e, dove il Cestino non c'è, decidi tu file per file.
-- Se una sincronizzazione cestinerebbe 10 o più elementi, e più della metà di quelli sincronizzati, Clony si ferma e chiede conferma.
-- Se una sottocartella non è leggibile, la sincronizzazione si interrompe invece di scambiare il contenuto illeggibile per un contenuto cancellato.
-- I file vengono scritti in modo atomico: prima su un file temporaneo, poi rinominati.
+- Nothing is permanently deleted without your confirmation: deletions go to the Trash and, where there is no Trash, you decide file by file.
+- If a sync would trash 10 or more items, and more than half of the synced ones, Clony stops and asks for confirmation.
+- If a subfolder cannot be read, the sync stops instead of mistaking unreadable content for deleted content.
+- Files are written atomically: first to a temporary file, then renamed.
 
-Vengono ignorati `.DS_Store`, i file AppleDouble `._*`, i lock file di Office/LibreOffice e le cartelle di sistema dei volumi.
+`.DS_Store`, AppleDouble `._*` files, Office/LibreOffice lock files and the volumes' system folders are ignored.
 
-## Dati
+## Data
 
-Configurazione, stato e cronologia sono in `~/Library/Application Support/Clony/`. Per provare l'app senza toccarli:
+Configuration, state and history are in `~/Library/Application Support/Clony/`. To try the app without touching them:
 
 ```sh
 CLONY_SUPPORT_DIR=/tmp/clony-test build/Clony.app/Contents/MacOS/Clony
@@ -91,20 +95,22 @@ CLONY_SUPPORT_DIR=/tmp/clony-test build/Clony.app/Contents/MacOS/Clony
 
 ## CLI
 
-Lo stesso motore è disponibile da riga di comando:
+The same engine is available from the command line:
 
 ```sh
-swift run clony-cli ~/CartellaA ~/CartellaB --state /tmp/stato.json --dry-run
+swift run clony-cli ~/FolderA ~/FolderB --state /tmp/state.json --dry-run
 ```
 
-## Struttura
+## Project layout
 
 - `Sources/ClonyCore`:
-  - `SyncEngine`: motore di sincronizzazione
-  - `Scanner`: lettura delle cartelle
-  - `FolderLocation`: riconoscimento di dischi e share
-  - `FolderWatcher`: osservazione delle modifiche
-- `Sources/Clony`: app SwiftUI (barra dei menu e finestra principale)
-- `Sources/clony-cli`: interfaccia a riga di comando
+  - `SyncEngine`: the sync engine
+  - `Scanner`: reads the folders
+  - `FolderLocation`: recognizes drives and shares
+  - `FolderWatcher`: watches for changes
+- `Sources/Clony`: the SwiftUI app (menu bar and main window)
+- `Sources/clony-cli`: the command-line interface
 
-Nota: con i soli Command Line Tools, se l'SDK predefinito è più nuovo del compilatore, le macro di SwiftUI (`@State`) non si trovano. `scripts/build-app.sh` in quel caso usa l'SDK di macOS 26. Con `swift build` a mano: `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build`.
+Note: with only the Command Line Tools, if the default SDK is newer than the compiler, the SwiftUI macros (`@State`) are not found. In that case `scripts/build-app.sh` uses the macOS 26 SDK. With a manual `swift build`: `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build`.
+
+Code comments and the UI source strings are in Italian; the app is translated into English, French, Spanish and German.
