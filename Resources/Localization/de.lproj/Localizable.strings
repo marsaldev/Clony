@@ -144,3 +144,11 @@
 "Verifica in corso…" = "Wird geprüft …";
 "Verifica…" = "Prüfen …";
 "%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): Namen, die sich nur in Groß-/Kleinschreibung unterscheiden, wären auf der anderen Seite dieselbe Datei. Übersprungen, bis nur noch einer übrig ist";
+"%@ non ha il Cestino: Clony non li cancella da sola. Scegli se ricopiarli sull'altro lato oppure eliminarli definitivamente." = "%@ hat keinen Papierkorb, deshalb löscht Clony sie nicht von selbst. Wähle, ob sie auf die andere Seite zurückkopiert oder endgültig gelöscht werden sollen.";
+"Elimina definitivamente" = "Endgültig löschen";
+"Elimina tutti…" = "Alle löschen …";
+"Elimina…" = "Löschen …";
+"Non finiranno nel Cestino e non si potranno recuperare." = "Sie landen nicht im Papierkorb und können nicht wiederhergestellt werden.";
+"Operazione non riuscita" = "Vorgang fehlgeschlagen";
+"Ricopia" = "Zurückkopieren";
+"Ricopia tutti" = "Alle zurückkopieren";

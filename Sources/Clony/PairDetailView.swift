@@ -15,6 +15,7 @@ struct PairDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 banner
+                if !state.decisions.isEmpty { DecisionsCard(pair: pair, decisions: state.decisions) }
                 HStack(alignment: .top, spacing: 12) {
                     FolderCard(pair: pair, side: .a, availability: state.sides[.a])
                     Image(systemName: "arrow.left.arrow.right")
@@ -239,5 +240,42 @@ private struct FolderCard: View {
             }
         }
         .controlSize(.small)
+    }
+}
+
+
+/// Elenco delle eliminazioni che Clony non può fare da sola: su una share senza Cestino
+/// il file andrebbe perso per sempre, quindi la scelta spetta all'utente.
+private struct DecisionsCard: View {
+    @EnvironmentObject private var model: AppModel
+    let pair: SyncPair
+    let decisions: [PendingDecision]
+
+    var body: some View {
+        let side = decisions[0].remainsOn
+        let place = Presentation.placeName(pair.location(side), side: side)
+        Banner(color: .orange, symbol: "questionmark.folder") {
+            Text("\(decisions.count) elementi cancellati sull'altro lato").bold()
+            Text("\(place) non ha il Cestino: Clony non li cancella da sola. Scegli se ricopiarli sull'altro lato oppure eliminarli definitivamente.")
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(decisions.prefix(30)) { decision in
+                    HStack {
+                        Image(systemName: decision.isDirectory ? "folder" : "doc").foregroundStyle(.secondary)
+                        Text(decision.path).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button("Ricopia") { model.resolve(pair.id, [decision], .restore) }
+                        Button("Elimina…") { model.resolve(pair.id, [decision], .deletePermanently) }
+                    }
+                    .controlSize(.small)
+                }
+                if decisions.count > 30 { Text("… e altri \(decisions.count - 30)").foregroundStyle(.secondary) }
+            }
+            .font(.callout)
+            .padding(.vertical, 4)
+            HStack {
+                Button("Ricopia tutti") { model.resolve(pair.id, decisions, .restore) }
+                Button("Elimina tutti…", role: .destructive) { model.resolve(pair.id, decisions, .deletePermanently) }
+            }
+        }
     }
 }

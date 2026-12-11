@@ -33,6 +33,24 @@ public struct SyncOptions: Sendable {
     }
 }
 
+/// Come risolvere un'eliminazione che Clony non può fare da sola.
+public enum Resolution: Sendable {
+    /// Ricopia l'elemento sul lato dove è stato cancellato.
+    case restore
+    /// Cancella l'elemento anche dove resta, senza passare dal Cestino.
+    case deletePermanently
+}
+
+/// Elemento cancellato su un lato e invariato sull'altro, ma che non si può spostare nel Cestino
+/// (tipicamente una share di rete): la decisione spetta all'utente.
+public struct PendingDecision: Identifiable, Hashable, Sendable {
+    public var id: String { path }
+    public let path: String
+    /// Lato in cui l'elemento esiste ancora.
+    public let remainsOn: Side
+    public let isDirectory: Bool
+}
+
 public struct SyncReport: Sendable {
     public var copiedToA = 0, copiedToB = 0
     public var deletedFromA = 0, deletedFromB = 0
@@ -43,6 +61,8 @@ public struct SyncReport: Sendable {
     public var trackedItems = 0
     public var log: [String] = []
     public var errors: [String] = []
+    /// Eliminazioni in attesa di una scelta dell'utente: restano tali finché non si risolvono.
+    public var pendingDecisions: [PendingDecision] = []
 
     public var totalChanges: Int { copiedToA + copiedToB + deletedFromA + deletedFromB + conflicts }
 
@@ -109,6 +129,14 @@ public final class SyncEngine: @unchecked Sendable {
     /// che lo confronterà di nuovo da capo.
     private struct ChangedSinceScan: Error {}
 
+    /// L'elemento non si può spostare nel Cestino: serve una scelta dell'utente.
+    private struct NeedsDecision: Error {}
+
+    /// Il volume ha un Cestino? Le share di rete di solito no.
+    private func canTrash(_ url: URL) -> Bool {
+        (try? fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: url, create: false)) != nil
+    }
+
     public func run(options: SyncOptions = SyncOptions(), cancellation: CancellationFlag? = nil) throws -> SyncReport {
         try Self.validateRoots(rootA, rootB)
         // Le coppie che condividono una cartella (es. A↔Hub e B↔Hub) si danno il turno.
@@ -169,7 +197,12 @@ public final class SyncEngine: @unchecked Sendable {
                     }
                     if from == .a { report.copiedToB += 1 } else { report.copiedToA += 1 }
                 case .delete(let side):
-                    try fm.trashItem(at: url(side, path), resultingItemURL: nil)
+                    let target = url(side, path)
+                    guard canTrash(target) else {
+                        report.pendingDecisions.append(PendingDecision(path: path, remainsOn: side, isDirectory: scans[side]![path]!.isDirectory))
+                        throw NeedsDecision()
+                    }
+                    try fm.trashItem(at: target, resultingItemURL: nil)
                     if side == .a { report.deletedFromA += 1 } else { report.deletedFromB += 1 }
                 case .conflict(let winner):
                     try resolveConflict(path, winner: winner, winnerMeta: scans[winner]![path]!)
@@ -180,6 +213,9 @@ public final class SyncEngine: @unchecked Sendable {
                 failed.formUnion(affectedPaths(path, action, scans: scans))
                 report.skipped += 1
                 report.log.append(String(localized: "Rimandato, modificato durante la sincronizzazione") + "  \(path)")
+            } catch is NeedsDecision {
+                // Si tiene la voce del vecchio snapshot: finché l'utente non sceglie, la proposta resta la stessa.
+                failed.formUnion(affectedPaths(path, action, scans: scans))
             } catch {
                 failed.formUnion(affectedPaths(path, action, scans: scans))
                 report.errors.append("\(path): \(error.localizedDescription)")
@@ -190,6 +226,42 @@ public final class SyncEngine: @unchecked Sendable {
         try saveSnapshot(newSnapshot)
         report.trackedItems = newSnapshot.count
         return report
+    }
+
+    // MARK: - Decisioni dell'utente
+
+    /// Applica le scelte dell'utente. Restituisce gli errori, uno per elemento non risolto.
+    /// Un elemento già cambiato nel frattempo viene lasciato com'è: la prossima sincronizzazione lo rivaluta.
+    public func resolve(_ choices: [(decision: PendingDecision, resolution: Resolution)]) throws -> [String] {
+        try Self.validateRoots(rootA, rootB)
+        return try FolderLock.shared.withLock([rootA, rootB], cancellation: nil) {
+            var snapshot = loadSnapshot()
+            var errors: [String] = []
+            for (decision, resolution) in choices {
+                let from = decision.remainsOn, path = decision.path
+                let source = url(from, path)
+                guard case .present = Scanner.current(source), case .missing = Scanner.current(url(from.other, path)) else { continue }
+                do {
+                    switch resolution {
+                    case .restore:
+                        try atomicCopy(source, to: url(from.other, path)) {
+                            if case .missing = Scanner.current(self.url(from.other, path)) { return true } else { return false }
+                        }
+                    case .deletePermanently:
+                        try fm.removeItem(at: source)
+                    }
+                    // Senza voce nello snapshot i due lati vengono confrontati da zero al prossimo giro.
+                    let prefix = path + "/"
+                    for key in snapshot.keys where key == path || key.hasPrefix(prefix) { snapshot.removeValue(forKey: key) }
+                } catch is ChangedSinceScan {
+                    continue
+                } catch {
+                    errors.append("\(path): \(error.localizedDescription)")
+                }
+            }
+            try saveSnapshot(snapshot)
+            return errors
+        }
     }
 
     // MARK: - Piano

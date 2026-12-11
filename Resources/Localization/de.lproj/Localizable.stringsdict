@@ -162,5 +162,117 @@
 			<string>… und %lld weitere</string>
 		</dict>
 	</dict>
+	<key>%lld elementi cancellati sull'altro lato</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Element auf der anderen Seite gelöscht</string>
+			<key>other</key>
+			<string>%lld Elemente auf der anderen Seite gelöscht</string>
+		</dict>
+	</dict>
+	<key>%lld elementi da decidere: cancellati su un lato, ma il volume non ha il Cestino</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Element zu entscheiden: auf einer Seite gelöscht, aber das Volume hat keinen Papierkorb</string>
+			<key>other</key>
+			<string>%lld Elemente zu entscheiden: auf einer Seite gelöscht, aber das Volume hat keinen Papierkorb</string>
+		</dict>
+	</dict>
+	<key>%lld elementi eliminati definitivamente</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Element endgültig gelöscht</string>
+			<key>other</key>
+			<string>%lld Elemente endgültig gelöscht</string>
+		</dict>
+	</dict>
+	<key>%lld elementi ricopiati sull'altro lato</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Element auf die andere Seite zurückkopiert</string>
+			<key>other</key>
+			<string>%lld Elemente auf die andere Seite zurückkopiert</string>
+		</dict>
+	</dict>
+	<key>Da decidere: %lld elementi cancellati</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Zu entscheiden: %lld gelöschtes Element</string>
+			<key>other</key>
+			<string>Zu entscheiden: %lld gelöschte Elemente</string>
+		</dict>
+	</dict>
+	<key>Eliminare definitivamente %lld elementi?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Element endgültig löschen?</string>
+			<key>other</key>
+			<string>%lld Elemente endgültig löschen?</string>
+		</dict>
+	</dict>
+	<key>… e altri %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>… und 1 weiteres</string>
+			<key>other</key>
+			<string>… und %lld weitere</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -169,6 +169,38 @@ final class AppModel: ObservableObject {
         sync(id)
     }
 
+    /// Applica una scelta a un gruppo di eliminazioni in attesa, poi risincronizza.
+    func resolve(_ id: UUID, _ decisions: [PendingDecision], _ resolution: Resolution) {
+        guard let pair = pair(id), !decisions.isEmpty,
+              let rootA = state(id).sides[.a]?.url, let rootB = state(id).sides[.b]?.url else { return }
+        if resolution == .deletePermanently {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Eliminare definitivamente \(decisions.count) elementi?")
+            alert.informativeText = String(localized: "Non finiranno nel Cestino e non si potranno recuperare.")
+            alert.addButton(withTitle: String(localized: "Elimina definitivamente"))
+            alert.addButton(withTitle: String(localized: "Annulla"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        let snapshotURL = Storage.snapshotURL(for: id)
+        let choices = decisions.map { (decision: $0, resolution: resolution) }
+        queue(for: id).async { [weak self] in
+            let engine = SyncEngine(rootA: rootA, rootB: rootB, snapshotURL: snapshotURL)
+            let errors = (try? engine.resolve(choices)) ?? [String(localized: "Operazione non riuscita")]
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let message = resolution == .restore
+                        ? String(localized: "\(choices.count) elementi ricopiati sull'altro lato")
+                        : String(localized: "\(choices.count) elementi eliminati definitivamente")
+                    self.log(pair, message, kind: errors.isEmpty ? .info : .error, details: errors)
+                    self.states[id]?.decisions.removeAll { d in decisions.contains(d) }
+                    self.sync(id)
+                }
+            }
+        }
+    }
+
     /// Prova a montare la share di rete (Finder chiede le credenziali se non sono nel portachiavi).
     func connect(_ id: UUID, side: Side) {
         guard let url = pair(id)?.location(side).volume?.remountURL else { return }
@@ -278,6 +310,14 @@ final class AppModel: ObservableObject {
                 pairs[index].trackedItems = report.trackedItems
                 savePairs()
                 state.phase = report.errors.first.map { .error($0) } ?? .idle
+                let known = Set(state.decisions.map(\.path))
+                state.decisions = report.pendingDecisions
+                // Si segnala solo ciò che è nuovo: l'elenco resta uguale a ogni giro finché l'utente non sceglie.
+                let fresh = report.pendingDecisions.filter { !known.contains($0.path) }
+                if !fresh.isEmpty {
+                    log(pairs[index], String(localized: "\(fresh.count) elementi da decidere: cancellati su un lato, ma il volume non ha il Cestino"),
+                        kind: .warning, details: fresh.map(\.path))
+                }
                 if report.skipped == 0 {
                     skipReruns[id] = nil
                 } else if skipReruns[id, default: 0] < 3 {

@@ -162,5 +162,117 @@
 			<string>… and %lld more</string>
 		</dict>
 	</dict>
+	<key>%lld elementi cancellati sull'altro lato</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item deleted on the other side</string>
+			<key>other</key>
+			<string>%lld items deleted on the other side</string>
+		</dict>
+	</dict>
+	<key>%lld elementi da decidere: cancellati su un lato, ma il volume non ha il Cestino</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item to decide: deleted on one side, but the volume has no Trash</string>
+			<key>other</key>
+			<string>%lld items to decide: deleted on one side, but the volume has no Trash</string>
+		</dict>
+	</dict>
+	<key>%lld elementi eliminati definitivamente</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item deleted permanently</string>
+			<key>other</key>
+			<string>%lld items deleted permanently</string>
+		</dict>
+	</dict>
+	<key>%lld elementi ricopiati sull'altro lato</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item copied back to the other side</string>
+			<key>other</key>
+			<string>%lld items copied back to the other side</string>
+		</dict>
+	</dict>
+	<key>Da decidere: %lld elementi cancellati</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>To decide: %lld deleted item</string>
+			<key>other</key>
+			<string>To decide: %lld deleted items</string>
+		</dict>
+	</dict>
+	<key>Eliminare definitivamente %lld elementi?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Permanently delete %lld item?</string>
+			<key>other</key>
+			<string>Permanently delete %lld items?</string>
+		</dict>
+	</dict>
+	<key>… e altri %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>… and 1 more</string>
+			<key>other</key>
+			<string>… and %lld more</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

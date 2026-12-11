@@ -81,6 +81,8 @@ struct PairState {
     /// Controllo di routine (timer, volumi) ancora senza operazioni da fare: non va mostrato come
     /// sincronizzazione. Diventa `false` appena il piano contiene delle operazioni.
     var quiet = false
+    /// Eliminazioni che Clony non può fare da sola (volume senza Cestino): aspettano una scelta.
+    var decisions: [PendingDecision] = []
     /// nil finché la disponibilità non è stata verificata.
     var sides: [Side: FolderAvailability] = [:]
 
@@ -91,6 +93,7 @@ struct PairState {
 
     /// Una cartella spostata o non riconosciuta richiede un intervento; un disco scollegato no.
     var needsAttention: Bool {
+        if !decisions.isEmpty { return true }
         switch phase {
         case .needsConfirmation, .error: return true
         default:

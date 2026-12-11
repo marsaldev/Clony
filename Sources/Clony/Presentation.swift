@@ -93,6 +93,7 @@ enum Presentation {
             return message
         case .idle:
             if !pair.enabled { return String(localized: "In pausa") }
+            if !state.decisions.isEmpty { return String(localized: "Da decidere: \(state.decisions.count) elementi cancellati") }
             guard let date = pair.lastSync else { return String(localized: "Mai sincronizzata") }
             let when = relative(date)
             return String(localized: "Aggiornata \(when)")

@@ -144,3 +144,11 @@
 "Verifica in corso…" = "Checking…";
 "Verifica…" = "Checking…";
 "%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): names that differ only in upper/lower case would be the same file on the other side. Skipped until only one is left";
+"%@ non ha il Cestino: Clony non li cancella da sola. Scegli se ricopiarli sull'altro lato oppure eliminarli definitivamente." = "%@ has no Trash, so Clony won't delete them by itself. Choose whether to copy them back to the other side or delete them permanently.";
+"Elimina definitivamente" = "Delete permanently";
+"Elimina tutti…" = "Delete all…";
+"Elimina…" = "Delete…";
+"Non finiranno nel Cestino e non si potranno recuperare." = "They won't go to the Trash and can't be recovered.";
+"Operazione non riuscita" = "Operation failed";
+"Ricopia" = "Copy back";
+"Ricopia tutti" = "Copy all back";

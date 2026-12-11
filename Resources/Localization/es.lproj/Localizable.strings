@@ -144,3 +144,11 @@
 "Verifica in corso…" = "Comprobando…";
 "Verifica…" = "Comprobando…";
 "%@ (%@): nomi che differiscono solo per maiuscole o minuscole: sull'altro lato coinciderebbero. Ignorati finché non ne resta uno solo" = "%@ (%@): nombres que solo difieren en mayúsculas o minúsculas, en el otro lado coincidirían. Se omiten hasta que quede solo uno";
+"%@ non ha il Cestino: Clony non li cancella da sola. Scegli se ricopiarli sull'altro lato oppure eliminarli definitivamente." = "%@ no tiene Papelera, así que Clony no los elimina por sí sola. Elige si copiarlos de nuevo al otro lado o eliminarlos definitivamente.";
+"Elimina definitivamente" = "Eliminar definitivamente";
+"Elimina tutti…" = "Eliminar todos…";
+"Elimina…" = "Eliminar…";
+"Non finiranno nel Cestino e non si potranno recuperare." = "No irán a la Papelera y no se podrán recuperar.";
+"Operazione non riuscita" = "Operación fallida";
+"Ricopia" = "Copiar de nuevo";
+"Ricopia tutti" = "Copiar todos de nuevo";
