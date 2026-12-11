@@ -9,6 +9,10 @@
 
 App per macOS che tiene sincronizzate, in entrambe le direzioni, coppie di cartelle. Le cartelle possono stare sul Mac, su dischi esterni o su share di rete (NAS).
 
+## Licenza
+
+Clony è a codice disponibile con licenza [PolyForm Noncommercial 1.0.0](LICENSE): puoi usarlo, studiarlo e modificarlo per scopi personali e comunque non commerciali. L'uso commerciale richiede una licenza separata dall'autore.
+
 ## Compilare e avviare
 
 Servono macOS 15 o successivo e gli strumenti Swift (bastano i Command Line Tools).

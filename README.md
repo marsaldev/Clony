@@ -9,6 +9,10 @@
 
 A macOS app that keeps pairs of folders synchronized in both directions. The folders can live on your Mac, on external drives or on network shares (NAS).
 
+## License
+
+Clony is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): you can use, study and modify it for personal and other non-commercial purposes. Commercial use requires a separate license from the author.
+
 ## Download
 
 Get the latest notarized build from [GitHub Releases](https://github.com/marsaldev/Clony/releases), unzip it and move `Clony.app` to `/Applications`. Requires macOS 15 or later.
