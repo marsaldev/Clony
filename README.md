@@ -41,7 +41,7 @@ Mentre la finestra è aperta Clony compare nel Dock e in Cmd-Tab; chiusa la fine
 | File cancellato su un lato e invariato sull'altro | Viene spostato nel **Cestino** anche sull'altro lato |
 | File cancellato su un lato ma modificato sull'altro | Vince la modifica: il file viene ricopiato |
 | File cancellato su un lato, ma l'altro volume non ha il Cestino (tipico delle share di rete) | Non viene cancellato: compare tra gli elementi **da decidere** e scegli se ricopiarlo o eliminarlo definitivamente |
-| File modificato su entrambi i lati | Vince il più recente; l'altra versione resta su entrambi i lati come `nome (copia in conflitto <data>).ext` |
+| File modificato su entrambi i lati | Vince il più recente; l'altra versione resta su entrambi i lati come `nome (copia in conflitto <data>).ext`. Con l'opzione «Chiedi cosa fare con i conflitti» (Impostazioni) scegli tu quale tenere: l'altra versione resta comunque come copia in conflitto |
 
 Alla prima sincronizzazione di una coppia il contenuto delle due cartelle viene **unito**, senza cancellare nulla.
 

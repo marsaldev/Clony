@@ -17,6 +17,10 @@ final class AppModel: ObservableObject {
             startTimer()
         }
     }
+    /// Con la scelta attiva i file modificati su entrambi i lati aspettano una decisione invece di essere risolti da soli.
+    @Published var askOnConflict = UserDefaults.standard.bool(forKey: "askOnConflict") {
+        didSet { UserDefaults.standard.set(askOnConflict, forKey: "askOnConflict") }
+    }
     /// Codice della lingua scelta in Impostazioni, "" per quella di sistema.
     @Published var language = AppLanguage.override {
         didSet { AppLanguage.override = language }
@@ -169,31 +173,35 @@ final class AppModel: ObservableObject {
         sync(id)
     }
 
-    /// Applica una scelta a un gruppo di eliminazioni in attesa, poi risincronizza.
-    func resolve(_ id: UUID, _ decisions: [PendingDecision], _ resolution: Resolution) {
-        guard let pair = pair(id), !decisions.isEmpty,
+    /// Applica le scelte a un gruppo di casi in attesa, poi risincronizza.
+    func resolve(_ id: UUID, _ choices: [(decision: PendingDecision, resolution: Resolution)]) {
+        guard let pair = pair(id), !choices.isEmpty,
               let rootA = state(id).sides[.a]?.url, let rootB = state(id).sides[.b]?.url else { return }
-        if resolution == .deletePermanently {
+        let decisions = choices.map(\.decision)
+        let permanent = choices.filter { if case .deletePermanently = $0.resolution { return true } else { return false } }.count
+        if permanent > 0 {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = String(localized: "Eliminare definitivamente \(decisions.count) elementi?")
+            alert.messageText = String(localized: "Eliminare definitivamente \(permanent) elementi?")
             alert.informativeText = String(localized: "Non finiranno nel Cestino e non si potranno recuperare.")
             alert.addButton(withTitle: String(localized: "Elimina definitivamente"))
             alert.addButton(withTitle: String(localized: "Annulla"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         let snapshotURL = Storage.snapshotURL(for: id)
-        let choices = decisions.map { (decision: $0, resolution: resolution) }
         queue(for: id).async { [weak self] in
             let engine = SyncEngine(rootA: rootA, rootB: rootB, snapshotURL: snapshotURL)
             let errors = (try? engine.resolve(choices)) ?? [String(localized: "Operazione non riuscita")]
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    let message = resolution == .restore
-                        ? String(localized: "\(choices.count) elementi ricopiati sull'altro lato")
-                        : String(localized: "\(choices.count) elementi eliminati definitivamente")
-                    self.log(pair, message, kind: errors.isEmpty ? .info : .error, details: errors)
+                    let restored = choices.filter { if case .restore = $0.resolution { return true } else { return false } }.count
+                    let kept = choices.filter { if case .keep = $0.resolution { return true } else { return false } }.count
+                    var messages: [String] = []
+                    if restored > 0 { messages.append(String(localized: "\(restored) elementi ricopiati sull'altro lato")) }
+                    if permanent > 0 { messages.append(String(localized: "\(permanent) elementi eliminati definitivamente")) }
+                    if kept > 0 { messages.append(String(localized: "\(kept) conflitti risolti")) }
+                    self.log(pair, messages.joined(separator: ", "), kind: errors.isEmpty ? .info : .error, details: errors)
                     self.states[id]?.decisions.removeAll { d in decisions.contains(d) }
                     self.sync(id)
                 }
@@ -261,7 +269,7 @@ final class AppModel: ObservableObject {
         let flag = CancellationFlag()
         cancellations[id] = flag
         let snapshotURL = Storage.snapshotURL(for: id)
-        let options = SyncOptions(allowMassDeletion: force, onPlanned: { [weak self] count in
+        let options = SyncOptions(allowMassDeletion: force, askOnConflict: askOnConflict, onPlanned: { [weak self] count in
             guard count > 0 else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.states[id]?.quiet = false } }
         })
@@ -314,9 +322,15 @@ final class AppModel: ObservableObject {
                 state.decisions = report.pendingDecisions
                 // Si segnala solo ciò che è nuovo: l'elenco resta uguale a ogni giro finché l'utente non sceglie.
                 let fresh = report.pendingDecisions.filter { !known.contains($0.path) }
-                if !fresh.isEmpty {
-                    log(pairs[index], String(localized: "\(fresh.count) elementi da decidere: cancellati su un lato, ma il volume non ha il Cestino"),
-                        kind: .warning, details: fresh.map(\.path))
+                let freshDeletions = fresh.filter { if case .deletion = $0.kind { return true } else { return false } }
+                let freshConflicts = fresh.filter { if case .conflict = $0.kind { return true } else { return false } }
+                if !freshDeletions.isEmpty {
+                    log(pairs[index], String(localized: "\(freshDeletions.count) elementi da decidere: cancellati su un lato, ma il volume non ha il Cestino"),
+                        kind: .warning, details: freshDeletions.map(\.path))
+                }
+                if !freshConflicts.isEmpty {
+                    log(pairs[index], String(localized: "\(freshConflicts.count) conflitti da decidere: file modificati su entrambi i lati"),
+                        kind: .warning, details: freshConflicts.map(\.path))
                 }
                 if report.skipped == 0 {
                     skipReruns[id] = nil

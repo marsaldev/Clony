@@ -152,3 +152,9 @@
 "Operazione non riuscita" = "Vorgang fehlgeschlagen";
 "Ricopia" = "Zurückkopieren";
 "Ricopia tutti" = "Alle zurückkopieren";
+"Chiedi cosa fare con i conflitti" = "Bei Konflikten nachfragen";
+"Quando lo stesso file è stato modificato su entrambi i lati. Se è disattivato, Clony tiene la versione più recente e conserva l'altra come «copia in conflitto». Se è attivo, il file aspetta la tua scelta nella pagina della coppia. In entrambi i casi nessuna versione va persa." = "Wenn dieselbe Datei auf beiden Seiten geändert wurde. Ist die Option aus, behält Clony die neuere Version und speichert die andere als „Konfliktkopie“. Ist sie an, wartet die Datei auf deine Wahl auf der Seite des Paars. In beiden Fällen geht keine Version verloren.";
+"Scegli quale versione tenere: l'altra resta su entrambi i lati come «copia in conflitto», quindi non si perde nulla." = "Wähle, welche Version behalten wird: Die andere bleibt auf beiden Seiten als „Konfliktkopie“ erhalten, es geht also nichts verloren.";
+"Tieni A" = "A behalten";
+"Tieni B" = "B behalten";
+"Tieni i più recenti" = "Neueste behalten";

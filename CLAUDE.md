@@ -67,7 +67,7 @@ Seed it with a `pairs.json`; the legacy `{id, pathA, pathB, enabled}` form is ac
 - The snapshot (`state/<pairID>.json`) stores **per-side** `FileMeta` (size + mtime) as of the last sync. Comparing each side to its own snapshot entry is what tells "created on A" apart from "deleted on B". Cross-side equality allows 2 s of tolerance (`looksIdentical`) for FAT/exFAT.
 - After executing the plan, the snapshot is **rebuilt from a fresh scan**, not derived from the plan. Paths that differ across sides get no entry, so the next run treats them as new and resolves them without deleting. Paths whose action failed keep their old entry.
 - No snapshot means a pure merge with no deletions. `SyncEngine.resetSnapshot` is used deliberately for this after a folder is relocated or re-trusted.
-- Conflicts: the newer version wins. The loser is renamed to `name (copia in conflitto <timestamp>).ext` (the label follows the app language) and copied to both sides.
+- Conflicts: the newer version wins. The loser is renamed to `name (copia in conflitto <timestamp>).ext` (the label follows the app language) and copied to both sides. With the setting `askOnConflict` (Settings, UserDefaults, off by default; `SyncOptions.askOnConflict`) a conflict instead becomes a `PendingDecision` of kind `.conflict`, and the user picks `.keep(side)` through `resolve`. The other version is still saved as a conflict copy, so nothing is lost.
 - Directory deletions are collapsed into one trash operation only if every descendant is also being deleted. Otherwise the directory is kept.
 
 **Safety invariants. Preserve these in any change.**
@@ -94,7 +94,7 @@ Flow of a sync (`run` → per-pair `DispatchQueue` → `finish` on main):
 3. If the run had problems, re-resolve, since the disk may have vanished mid-sync.
 4. In `finish`, map the result to `PairState.Phase`.
 
-`PairState.decisions` holds the pending decisions (in memory, regenerated on each run); a non-empty list counts as `needsAttention` and `PairDetailView` shows it as `DecisionsCard`. `clony-cli --resolve restore|delete` exercises `resolve`.
+`PairState.decisions` holds the pending decisions (in memory, regenerated on each run); a non-empty list counts as `needsAttention` and `PairDetailView` shows it as `DecisionsCard`. `clony-cli --resolve restore|delete|keep-a|keep-b` (with `--ask-conflicts`) exercises `resolve`.
 
 A side that is not mounted gives `.waiting`, a normal state and not an error. Anything that `needsAttention` (folder missing or not recognized, an error, or a pending confirmation) is shown in orange.
 

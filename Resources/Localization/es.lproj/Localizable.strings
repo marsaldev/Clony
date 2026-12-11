@@ -152,3 +152,9 @@
 "Operazione non riuscita" = "Operación fallida";
 "Ricopia" = "Copiar de nuevo";
 "Ricopia tutti" = "Copiar todos de nuevo";
+"Chiedi cosa fare con i conflitti" = "Preguntar qué hacer con los conflictos";
+"Quando lo stesso file è stato modificato su entrambi i lati. Se è disattivato, Clony tiene la versione più recente e conserva l'altra come «copia in conflitto». Se è attivo, il file aspetta la tua scelta nella pagina della coppia. In entrambi i casi nessuna versione va persa." = "Cuando el mismo archivo se ha modificado en ambos lados. Si está desactivado, Clony conserva la versión más reciente y guarda la otra como «copia en conflicto». Si está activado, el archivo espera tu decisión en la página del par. En ambos casos no se pierde ninguna versión.";
+"Scegli quale versione tenere: l'altra resta su entrambi i lati come «copia in conflitto», quindi non si perde nulla." = "Elige qué versión conservar: la otra queda en ambos lados como «copia en conflicto», así que no se pierde nada.";
+"Tieni A" = "Conservar A";
+"Tieni B" = "Conservar B";
+"Tieni i più recenti" = "Conservar los más recientes";

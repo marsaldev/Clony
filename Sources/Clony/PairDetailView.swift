@@ -244,38 +244,72 @@ private struct FolderCard: View {
 }
 
 
-/// Elenco delle eliminazioni che Clony non può fare da sola: su una share senza Cestino
-/// il file andrebbe perso per sempre, quindi la scelta spetta all'utente.
+/// Casi che Clony non decide da sola: eliminazioni su volumi senza Cestino (il file andrebbe perso
+/// per sempre) e, se attivato, file modificati su entrambi i lati.
 private struct DecisionsCard: View {
     @EnvironmentObject private var model: AppModel
     let pair: SyncPair
     let decisions: [PendingDecision]
 
+    private var deletions: [PendingDecision] { decisions.filter { if case .deletion = $0.kind { return true } else { return false } } }
+    private var conflicts: [PendingDecision] { decisions.filter { if case .conflict = $0.kind { return true } else { return false } } }
+
     var body: some View {
-        let side = decisions[0].remainsOn
-        let place = Presentation.placeName(pair.location(side), side: side)
-        Banner(color: .orange, symbol: "questionmark.folder") {
-            Text("\(decisions.count) elementi cancellati sull'altro lato").bold()
+        VStack(alignment: .leading, spacing: 12) {
+            if !deletions.isEmpty { deletionsBanner }
+            if !conflicts.isEmpty { conflictsBanner }
+        }
+    }
+
+    private var deletionsBanner: some View {
+        let place: String = {
+            guard case .deletion(let side) = deletions[0].kind else { return "" }
+            return Presentation.placeName(pair.location(side), side: side)
+        }()
+        return Banner(color: .orange, symbol: "questionmark.folder") {
+            Text("\(deletions.count) elementi cancellati sull'altro lato").bold()
             Text("\(place) non ha il Cestino: Clony non li cancella da sola. Scegli se ricopiarli sull'altro lato oppure eliminarli definitivamente.")
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(decisions.prefix(30)) { decision in
-                    HStack {
-                        Image(systemName: decision.isDirectory ? "folder" : "doc").foregroundStyle(.secondary)
-                        Text(decision.path).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Button("Ricopia") { model.resolve(pair.id, [decision], .restore) }
-                        Button("Elimina…") { model.resolve(pair.id, [decision], .deletePermanently) }
-                    }
-                    .controlSize(.small)
-                }
-                if decisions.count > 30 { Text("… e altri \(decisions.count - 30)").foregroundStyle(.secondary) }
+            rows(deletions) { decision in
+                Button("Ricopia") { model.resolve(pair.id, [(decision, .restore)]) }
+                Button("Elimina…") { model.resolve(pair.id, [(decision, .deletePermanently)]) }
             }
-            .font(.callout)
-            .padding(.vertical, 4)
             HStack {
-                Button("Ricopia tutti") { model.resolve(pair.id, decisions, .restore) }
-                Button("Elimina tutti…", role: .destructive) { model.resolve(pair.id, decisions, .deletePermanently) }
+                Button("Ricopia tutti") { model.resolve(pair.id, deletions.map { ($0, Resolution.restore) }) }
+                Button("Elimina tutti…", role: .destructive) { model.resolve(pair.id, deletions.map { ($0, Resolution.deletePermanently) }) }
             }
         }
+    }
+
+    private var conflictsBanner: some View {
+        Banner(color: .orange, symbol: "arrow.triangle.merge") {
+            Text("\(conflicts.count) file modificati su entrambi i lati").bold()
+            Text("Scegli quale versione tenere: l'altra resta su entrambi i lati come «copia in conflitto», quindi non si perde nulla.")
+            rows(conflicts) { decision in
+                Button("Tieni A") { model.resolve(pair.id, [(decision, .keep(.a))]) }
+                Button("Tieni B") { model.resolve(pair.id, [(decision, .keep(.b))]) }
+            }
+            Button("Tieni i più recenti") {
+                model.resolve(pair.id, conflicts.compactMap { d in
+                    if case .conflict(let newer) = d.kind { return (d, Resolution.keep(newer)) } else { return nil }
+                })
+            }
+        }
+    }
+
+    private func rows<Buttons: View>(_ list: [PendingDecision], @ViewBuilder buttons: @escaping (PendingDecision) -> Buttons) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(list.prefix(30)) { decision in
+                HStack {
+                    Image(systemName: decision.isDirectory ? "folder" : "doc").foregroundStyle(.secondary)
+                    Text(decision.path).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    buttons(decision)
+                }
+                .controlSize(.small)
+            }
+            if list.count > 30 { Text("… e altri \(list.count - 30)").foregroundStyle(.secondary) }
+        }
+        .font(.callout)
+        .padding(.vertical, 4)
     }
 }

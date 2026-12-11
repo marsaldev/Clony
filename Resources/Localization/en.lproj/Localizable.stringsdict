@@ -226,22 +226,6 @@
 			<string>%lld items copied back to the other side</string>
 		</dict>
 	</dict>
-	<key>Da decidere: %lld elementi cancellati</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>To decide: %lld deleted item</string>
-			<key>other</key>
-			<string>To decide: %lld deleted items</string>
-		</dict>
-	</dict>
 	<key>Eliminare definitivamente %lld elementi?</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -272,6 +256,70 @@
 			<string>… and 1 more</string>
 			<key>other</key>
 			<string>… and %lld more</string>
+		</dict>
+	</dict>
+	<key>%lld conflitti da decidere: file modificati su entrambi i lati</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld conflict to decide: file changed on both sides</string>
+			<key>other</key>
+			<string>%lld conflicts to decide: files changed on both sides</string>
+		</dict>
+	</dict>
+	<key>%lld conflitti risolti</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld conflict resolved</string>
+			<key>other</key>
+			<string>%lld conflicts resolved</string>
+		</dict>
+	</dict>
+	<key>%lld file modificati su entrambi i lati</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file changed on both sides</string>
+			<key>other</key>
+			<string>%lld files changed on both sides</string>
+		</dict>
+	</dict>
+	<key>Da decidere: %lld elementi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>To decide: %lld item</string>
+			<key>other</key>
+			<string>To decide: %lld items</string>
 		</dict>
 	</dict>
 </dict>

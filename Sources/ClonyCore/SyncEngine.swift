@@ -23,31 +23,43 @@ public struct SyncOptions: Sendable {
     public var allowMassDeletion = false
     /// Calcola le operazioni senza eseguirle.
     public var dryRun = false
+    /// Un file modificato su entrambi i lati non viene risolto da solo: resta in attesa di una scelta.
+    public var askOnConflict = false
     /// Chiamata appena il piano è pronto, con il numero di operazioni da eseguire (anche 0).
     /// Permette all'app di mostrare l'avanzamento solo quando c'è davvero qualcosa da fare.
     public var onPlanned: (@Sendable (Int) -> Void)?
-    public init(allowMassDeletion: Bool = false, dryRun: Bool = false, onPlanned: (@Sendable (Int) -> Void)? = nil) {
+    public init(allowMassDeletion: Bool = false, dryRun: Bool = false, askOnConflict: Bool = false,
+                onPlanned: (@Sendable (Int) -> Void)? = nil) {
         self.allowMassDeletion = allowMassDeletion
         self.dryRun = dryRun
+        self.askOnConflict = askOnConflict
         self.onPlanned = onPlanned
     }
 }
 
-/// Come risolvere un'eliminazione che Clony non può fare da sola.
+/// Come risolvere un caso che Clony non decide da sola.
 public enum Resolution: Sendable {
-    /// Ricopia l'elemento sul lato dove è stato cancellato.
+    /// Eliminazione: ricopia l'elemento sul lato dove è stato cancellato.
     case restore
-    /// Cancella l'elemento anche dove resta, senza passare dal Cestino.
+    /// Eliminazione: cancella l'elemento anche dove resta, senza passare dal Cestino.
     case deletePermanently
+    /// Conflitto: si tiene la versione di questo lato; l'altra resta come "copia in conflitto", senza perdere nulla.
+    case keep(Side)
 }
 
-/// Elemento cancellato su un lato e invariato sull'altro, ma che non si può spostare nel Cestino
-/// (tipicamente una share di rete): la decisione spetta all'utente.
+/// Caso che aspetta una scelta dell'utente.
 public struct PendingDecision: Identifiable, Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// Cancellato su un lato e invariato sull'altro, ma il volume non ha il Cestino
+        /// (tipicamente una share di rete). `remainsOn` è il lato in cui esiste ancora.
+        case deletion(remainsOn: Side)
+        /// Modificato su entrambi i lati. `newer` è il lato con la modifica più recente.
+        case conflict(newer: Side)
+    }
+
     public var id: String { path }
     public let path: String
-    /// Lato in cui l'elemento esiste ancora.
-    public let remainsOn: Side
+    public let kind: Kind
     public let isDirectory: Bool
 }
 
@@ -199,12 +211,16 @@ public final class SyncEngine: @unchecked Sendable {
                 case .delete(let side):
                     let target = url(side, path)
                     guard canTrash(target) else {
-                        report.pendingDecisions.append(PendingDecision(path: path, remainsOn: side, isDirectory: scans[side]![path]!.isDirectory))
+                        report.pendingDecisions.append(PendingDecision(path: path, kind: .deletion(remainsOn: side), isDirectory: scans[side]![path]!.isDirectory))
                         throw NeedsDecision()
                     }
                     try fm.trashItem(at: target, resultingItemURL: nil)
                     if side == .a { report.deletedFromA += 1 } else { report.deletedFromB += 1 }
                 case .conflict(let winner):
+                    if options.askOnConflict {
+                        report.pendingDecisions.append(PendingDecision(path: path, kind: .conflict(newer: winner), isDirectory: false))
+                        throw NeedsDecision()
+                    }
                     try resolveConflict(path, winner: winner, winnerMeta: scans[winner]![path]!)
                     report.conflicts += 1
                 }
@@ -238,17 +254,26 @@ public final class SyncEngine: @unchecked Sendable {
             var snapshot = loadSnapshot()
             var errors: [String] = []
             for (decision, resolution) in choices {
-                let from = decision.remainsOn, path = decision.path
-                let source = url(from, path)
-                guard case .present = Scanner.current(source), case .missing = Scanner.current(url(from.other, path)) else { continue }
+                let path = decision.path
                 do {
-                    switch resolution {
-                    case .restore:
-                        try atomicCopy(source, to: url(from.other, path)) {
-                            if case .missing = Scanner.current(self.url(from.other, path)) { return true } else { return false }
+                    switch (decision.kind, resolution) {
+                    case (.conflict, .keep(let winner)):
+                        // Entrambe le versioni devono esserci ancora: altrimenti la prossima sincronizzazione rivaluta.
+                        guard case .present(let meta) = Scanner.current(url(winner, path)),
+                              case .present = Scanner.current(url(winner.other, path)) else { continue }
+                        try resolveConflict(path, winner: winner, winnerMeta: meta)
+                    case (.deletion(let from), .restore), (.deletion(let from), .deletePermanently):
+                        let source = url(from, path)
+                        guard case .present = Scanner.current(source), case .missing = Scanner.current(url(from.other, path)) else { continue }
+                        if case .deletePermanently = resolution {
+                            try fm.removeItem(at: source)
+                        } else {
+                            try atomicCopy(source, to: url(from.other, path)) {
+                                if case .missing = Scanner.current(self.url(from.other, path)) { return true } else { return false }
+                            }
                         }
-                    case .deletePermanently:
-                        try fm.removeItem(at: source)
+                    default:
+                        continue
                     }
                     // Senza voce nello snapshot i due lati vengono confrontati da zero al prossimo giro.
                     let prefix = path + "/"

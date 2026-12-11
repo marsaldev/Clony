@@ -33,6 +33,10 @@ struct SettingsView: View {
                     Text("Ogni 30 minuti").tag(30)
                     Text("Ogni ora").tag(60)
                 }
+                Toggle("Chiedi cosa fare con i conflitti", isOn: $model.askOnConflict)
+                Text("Quando lo stesso file è stato modificato su entrambi i lati. Se è disattivato, Clony tiene la versione più recente e conserva l'altra come «copia in conflitto». Se è attivo, il file aspetta la tua scelta nella pagina della coppia. In entrambi i casi nessuna versione va persa.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text("Le modifiche vengono sincronizzate appena avvengono. Il controllo periodico serve per le share di rete, dove macOS non sempre segnala le modifiche, e per accorgersi di un NAS tornato raggiungibile. Per le coppie con una share di rete, che si scansionano più lentamente, si controlla al massimo ogni 30 minuti.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

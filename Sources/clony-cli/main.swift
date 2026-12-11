@@ -6,7 +6,8 @@ let usage = """
 
       --state    file dove salvare lo stato dell'ultima sincronizzazione (obbligatorio)
       --dry-run  mostra cosa verrebbe fatto senza toccare nulla
-      --resolve  restore|delete: applica la scelta a tutte le eliminazioni in attesa (volumi senza Cestino)
+      --resolve  restore|delete|keep-a|keep-b: applica la scelta alle eliminazioni (restore|delete) o ai conflitti (keep-a|keep-b) in attesa
+      --ask-conflicts  non risolve da solo i file modificati su entrambi i lati: li elenca
       --force    procede anche se verrebbero cancellati molti file
     """
 
@@ -18,10 +19,11 @@ if let i = args.firstIndex(of: "--state"), i + 1 < args.count {
 }
 var resolveChoice: Resolution?
 if let i = args.firstIndex(of: "--resolve"), i + 1 < args.count {
-    resolveChoice = args[i + 1] == "restore" ? .restore : args[i + 1] == "delete" ? .deletePermanently : nil
+    resolveChoice = ["restore": .restore, "delete": .deletePermanently, "keep-a": .keep(.a), "keep-b": .keep(.b)][args[i + 1]]
     args.removeSubrange(i...(i + 1))
 }
-let options = SyncOptions(allowMassDeletion: args.contains("--force"), dryRun: args.contains("--dry-run"))
+let options = SyncOptions(allowMassDeletion: args.contains("--force"), dryRun: args.contains("--dry-run"),
+                          askOnConflict: args.contains("--ask-conflicts"))
 let folders = args.filter { !$0.hasPrefix("--") }
 
 guard folders.count == 2, let statePath else {
@@ -37,12 +39,22 @@ let engine = SyncEngine(
 do {
     var report = try engine.run(options: options)
     if let resolveChoice, !report.pendingDecisions.isEmpty {
-        let errors = try engine.resolve(report.pendingDecisions.map { (decision: $0, resolution: resolveChoice) })
+        let errors = try engine.resolve(report.pendingDecisions.compactMap { d in
+            switch (d.kind, resolveChoice) {
+            case (.deletion, .restore), (.deletion, .deletePermanently), (.conflict, .keep): return (decision: d, resolution: resolveChoice)
+            default: return nil
+            }
+        })
         errors.forEach { FileHandle.standardError.write(Data("errore: \($0)\n".utf8)) }
         report = try engine.run(options: options)
     }
     report.log.forEach { print($0) }
-    report.pendingDecisions.forEach { print("da decidere (resta su \($0.remainsOn == .a ? "A" : "B")): \($0.path)") }
+    for d in report.pendingDecisions {
+        switch d.kind {
+        case .deletion(let side): print("da decidere (resta su \(side == .a ? "A" : "B")): \(d.path)")
+        case .conflict(let side): print("conflitto (più recente \(side == .a ? "A" : "B")): \(d.path)")
+        }
+    }
     report.errors.forEach { FileHandle.standardError.write(Data("errore: \($0)\n".utf8)) }
     print(options.dryRun ? "(simulazione) \(report.log.count) operazioni" : report.summary)
     exit(report.errors.isEmpty ? 0 : 1)
